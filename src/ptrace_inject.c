@@ -175,8 +175,8 @@ static int ptrace_attach_wait(int pid, char *errbuf, size_t errsz) {
         int tracer = read_tracer_pid(pid);
         if (tracer > 0 && tracer != (int)getpid()) {
             snprintf(errbuf, errsz,
-                     "PID %d dang bi tien trinh khac ptrace/anti-cheat giu (TracerPid=%d) — hay dung Gan o nho TimeScale",
-                     pid, tracer);
+                     "Khong the tang toc (TracerPid=%d)",
+                     tracer);
         } else {
             snprintf(errbuf, errsz, "ptrace attach PID %d that bai (errno=%d: %s)",
                      pid, saved_err, strerror(saved_err));
@@ -310,20 +310,20 @@ static int ptrace_remote_call(int pid, const char *fn_label, uint64_t func_addr,
     }
     uint64_t clean_func = untag_code_addr(func_addr);
     uint64_t orig_sp = (uint64_t)orig_regs.sp;
-    uint64_t target_sp = (orig_sp - 256ULL) & ~0xFULL;
-    if (have_map && stack_fallback != 0 &&
-        (orig_sp < 65536ULL || !is_rw_range_covered(&code_map, orig_sp - 32768ULL, 32768ULL))) {
-        target_sp = stack_fallback & ~0xFULL;
-    }
+    uint64_t target_sp = (stack_fallback != 0)
+        ? (stack_fallback & ~0xFULL)
+        : ((orig_sp - 256ULL) & ~0xFULL);
     call_regs.sp = target_sp;
 
-    /* Ensure ARM64 Shadow Call Stack (x18) points to a valid writable page */
-    uint64_t cur_x18 = (uint64_t)orig_regs.regs[18];
-    if (have_map && !is_rw_range_covered(&code_map, cur_x18, 2048ULL)) {
-        if (scs_fallback != 0) {
-            call_regs.regs[18] = scs_fallback;
-        } else if (orig_sp >= 16384ULL && is_rw_range_covered(&code_map, orig_sp - 8192ULL, 4096ULL)) {
-            call_regs.regs[18] = (orig_sp - 8192ULL) & ~0xFULL;
+    /* Use dedicated ARM64 Shadow Call Stack (x18) when provided, else verify writable */
+    if (scs_fallback != 0) {
+        call_regs.regs[18] = scs_fallback;
+    } else {
+        uint64_t cur_x18 = (uint64_t)orig_regs.regs[18];
+        if (have_map && !is_rw_range_covered(&code_map, cur_x18, 2048ULL)) {
+            if (orig_sp >= 16384ULL && is_rw_range_covered(&code_map, orig_sp - 8192ULL, 4096ULL)) {
+                call_regs.regs[18] = (orig_sp - 8192ULL) & ~0xFULL;
+            }
         }
     }
 
@@ -743,7 +743,8 @@ static uint64_t resolve_remote_symbol_in_lib(int pid, const MemMap *map,
     return is_addr_in_code(map, cand_addr) ? cand_addr : 0;
 }
 
-static void collect_caller_candidates(int pid, const MemMap *map, uint64_t out_cands[8], int *out_count) {
+static void collect_caller_candidates(int pid, const MemMap *map, const char *so_path,
+                                      uint64_t out_cands[8], int *out_count) {
     uint64_t app_so = 0;
     uint64_t app_apk_elf = 0;
     uint64_t art_so = 0;
@@ -786,12 +787,27 @@ static void collect_caller_candidates(int pid, const MemMap *map, uint64_t out_c
         }
     }
 
+    int is_system_so = so_path && (
+        strncmp(so_path, "/system/", 8) == 0 ||
+        strncmp(so_path, "/apex/", 6) == 0 ||
+        strncmp(so_path, "/vendor/", 8) == 0 ||
+        strncmp(so_path, "/system_ext/", 12) == 0
+    );
+
     int n = 0;
-    if (app_so) out_cands[n++] = app_so;
-    if (app_apk_elf) out_cands[n++] = app_apk_elf;
-    if (art_so) out_cands[n++] = art_so;
-    if (runtime_so) out_cands[n++] = runtime_so;
-    if (libc_so) out_cands[n++] = libc_so;
+    if (is_system_so) {
+        if (libc_so) out_cands[n++] = libc_so;
+        if (art_so) out_cands[n++] = art_so;
+        if (runtime_so) out_cands[n++] = runtime_so;
+        if (app_so) out_cands[n++] = app_so;
+        if (app_apk_elf) out_cands[n++] = app_apk_elf;
+    } else {
+        if (app_so) out_cands[n++] = app_so;
+        if (app_apk_elf) out_cands[n++] = app_apk_elf;
+        if (libc_so) out_cands[n++] = libc_so;
+        if (art_so) out_cands[n++] = art_so;
+        if (runtime_so) out_cands[n++] = runtime_so;
+    }
     out_cands[n++] = 0ULL; /* g_anonymous_namespace */
     *out_count = n;
 }
@@ -861,7 +877,7 @@ int ptrace_inject_so(int pid, const char *so_path, const char *init_sym,
 
     uint64_t caller_cands[8] = {0};
     int caller_count = 0;
-    collect_caller_candidates(pid, &map, caller_cands, &caller_count);
+    collect_caller_candidates(pid, &map, so_path, caller_cands, &caller_count);
 
     if (r_mmap == 0 || r_munmap == 0 || (r_loader_dlopen == 0 && r_dlopen == 0) ||
         (r_loader_dlsym == 0 && r_dlsym == 0)) {
@@ -882,7 +898,7 @@ int ptrace_inject_so(int pid, const char *so_path, const char *init_sym,
 
     int rc = -1;
     uint64_t scratch = 0;
-    const uint64_t scratch_sz = 65536ULL;
+    const uint64_t scratch_sz = 131072ULL;
 
     uint64_t mmap_args[6] = {
         0ULL,
@@ -901,7 +917,7 @@ int ptrace_inject_so(int pid, const char *so_path, const char *init_sym,
         goto detach;
     }
 
-    const uint64_t scs_buf = scratch + 0x1000ULL;
+    const uint64_t scs_buf = scratch + 0x2000ULL;
     const uint64_t stack_buf = scratch + (scratch_sz - 16ULL);
 
     size_t path_len = strlen(so_path) + 1;
@@ -1225,8 +1241,14 @@ int ptrace_call_loaded_sym(int pid, const char *so_substr, const char *sym_name,
         return -1;
     }
 
-    uint64_t scs_buf = find_elf_export_in_remote_lib(pid, lib_base, "g_ramdaemon_call_scs");
-    uint64_t stack_base = find_elf_export_in_remote_lib(pid, lib_base, "g_ramdaemon_call_stack");
+    uint64_t scs_buf = find_elf_export_in_remote_lib(pid, lib_base, "g_time_sync_call_scs");
+    if (scs_buf == 0) {
+        scs_buf = find_elf_export_in_remote_lib(pid, lib_base, "g_ramdaemon_call_scs");
+    }
+    uint64_t stack_base = find_elf_export_in_remote_lib(pid, lib_base, "g_time_sync_call_stack");
+    if (stack_base == 0) {
+        stack_base = find_elf_export_in_remote_lib(pid, lib_base, "g_ramdaemon_call_stack");
+    }
     uint64_t stack_buf = stack_base ? (stack_base + 4096ULL * sizeof(uint64_t) - 16ULL) : 0ULL;
 
     if (ptrace_attach_wait(pid, errbuf, errsz) != 0) {

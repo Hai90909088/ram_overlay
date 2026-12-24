@@ -124,6 +124,10 @@ int main(int argc, char **argv) {
     if (argc >= 2 && strcmp(argv[1], "cleanup") == 0) {
         return cmd_cleanup_stale();
     }
+    if (argc >= 2 && strcmp(argv[1], "ps") == 0) {
+        print_process_list();
+        return 0;
+    }
     if (argc >= 3 && strcmp(argv[1], "findpid") == 0) {
         int found = find_pid_by_name(argv[2]);
         if (found > 0) {

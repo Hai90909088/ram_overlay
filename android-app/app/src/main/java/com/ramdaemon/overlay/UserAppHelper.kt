@@ -114,10 +114,15 @@ object UserAppHelper {
             if (isSystem) continue
 
             val existing = bestProcByPkg[pkgName]
-            if (existing == null ||
-                (procName == pkgName && existing.name != pkgName) ||
-                (procName == existing.name && proc.rssKb > existing.rssKb)
-            ) {
+            val isCandidateExact = procName == pkgName
+            val isExistingExact = existing?.name == pkgName
+            val shouldReplace = when {
+                existing == null -> true
+                isCandidateExact && !isExistingExact -> true
+                !isCandidateExact && isExistingExact -> false
+                else -> proc.rssKb > existing.rssKb || (proc.rssKb == existing.rssKb && proc.pid > existing.pid)
+            }
+            if (shouldReplace) {
                 bestProcByPkg[pkgName] = proc.copy(name = procName)
             }
         }

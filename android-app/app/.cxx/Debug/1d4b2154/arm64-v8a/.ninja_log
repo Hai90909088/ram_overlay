@@ -16,3 +16,13 @@
 1771	1823	1798148794588633696	/app/applet/app/build/generated/jniLibs/arm64-v8a/libsys_sync.so	9efd388ceab376a8
 759	1862	1798148794628808448	CMakeFiles/time_sync.dir/app/applet/src/speedhack_lib.c.o	cbeae4d1f2a1213f
 1862	1913	1798148794675524395	/app/applet/app/build/generated/jniLibs/arm64-v8a/libtime_sync.so	c4c165e363694071
+17	210	1798152321124844073	CMakeFiles/ramdaemon_exe.dir/app/applet/src/proc_list.c.o	e102a88033cd0581
+15	264	1798152321178518932	CMakeFiles/ramdaemon_exe.dir/app/applet/src/main.c.o	24f8516430267e57
+264	357	1798152321268592195	/app/applet/app/build/generated/jniLibs/arm64-v8a/libsys_sync.so	9efd388ceab376a8
+18	349	1798153013919877104	CMakeFiles/ramdaemon_exe.dir/app/applet/src/speed_ctrl.c.o	29e0214f1e0bc3dd
+19	890	1798153014460332436	CMakeFiles/ramdaemon_exe.dir/app/applet/src/ptrace_inject.c.o	5e9fa5f18f59e90b
+20	903	1798153014469739210	CMakeFiles/time_sync.dir/app/applet/src/speedhack_lib.c.o	cbeae4d1f2a1213f
+903	988	1798153014557417083	/app/applet/app/build/generated/jniLibs/arm64-v8a/libtime_sync.so	c4c165e363694071
+890	992	1798153014559459861	/app/applet/app/build/generated/jniLibs/arm64-v8a/libsys_sync.so	9efd388ceab376a8
+30	864	1798153849753730029	CMakeFiles/ramdaemon_exe.dir/app/applet/src/ptrace_inject.c.o	5e9fa5f18f59e90b
+864	947	1798153849834702873	/app/applet/app/build/generated/jniLibs/arm64-v8a/libsys_sync.so	9efd388ceab376a8

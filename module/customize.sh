@@ -41,6 +41,10 @@ set_perm_recursive "$MODPATH" 0 0 0755 0644
 set_perm "$MODPATH/system/bin/sys_sync" 0 0 0755
 if [ -f "$MODPATH/system/lib64/libtime_sync.so" ]; then
     set_perm "$MODPATH/system/lib64/libtime_sync.so" 0 0 0755
+    if command -v chcon >/dev/null 2>&1; then
+        chcon u:object_r:system_lib_file:s0 "$MODPATH/system/lib64/libtime_sync.so" 2>/dev/null || \
+        chcon u:object_r:system_file:s0 "$MODPATH/system/lib64/libtime_sync.so" 2>/dev/null || true
+    fi
 fi
 set_perm "$MODPATH/service.sh" 0 0 0755
 

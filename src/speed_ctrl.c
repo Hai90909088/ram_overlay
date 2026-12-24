@@ -320,29 +320,24 @@ int speed_ctrl_live_enable(int pid, SpeedState *st, const char *so_path, int hoo
     publish_libc_fns(pid);
 
     if (sc.hooked_syms == 0) {
-        char init_err[256];
-        int init_rc = ptrace_call_loaded_sym(pid, so_base, "time_sync_speed_init", init_err, sizeof(init_err));
-        if (init_rc != 0) {
-            init_rc = ptrace_call_loaded_sym(pid, so_base, "ramdaemon_speed_init", init_err, sizeof(init_err));
-        }
-        if (init_rc != 0) {
-            init_rc = ptrace_call_loaded_sym(pid, "libtime_sync", "time_sync_speed_init", init_err, sizeof(init_err));
-        }
-        if (init_rc != 0) {
-            init_rc = ptrace_call_loaded_sym(pid, "libtime_sync", "ramdaemon_speed_init", init_err, sizeof(init_err));
-        }
-        if (init_rc != 0) {
-            init_rc = ptrace_call_loaded_sym(pid, "libclk.so", "time_sync_speed_init", init_err, sizeof(init_err));
-        }
-        if (init_rc != 0) {
-            init_rc = ptrace_call_loaded_sym(pid, "libclk.so", "ramdaemon_speed_init", init_err, sizeof(init_err));
-        }
-        if (init_rc != 0) {
-            init_rc = ptrace_call_loaded_sym(pid, "libspeedhack", "ramdaemon_speed_init", init_err, sizeof(init_err));
+        char init_err[256] = {0};
+        char tmp_err[256] = {0};
+        static const char *const sym_cands[2] = { "time_sync_speed_init", "ramdaemon_speed_init" };
+        const char *lib_cands[4] = { so_base, "libtime_sync", "libclk.so", "libspeedhack" };
+        int init_rc = -1;
+        for (int li = 0; li < 4 && init_rc != 0; li++) {
+            for (int si = 0; si < 2 && init_rc != 0; si++) {
+                tmp_err[0] = '\0';
+                init_rc = ptrace_call_loaded_sym(pid, lib_cands[li], sym_cands[si], tmp_err, sizeof(tmp_err));
+                if (init_rc != 0 && tmp_err[0] &&
+                    (!init_err[0] || strstr(tmp_err, "chua duoc nap") == NULL)) {
+                    snprintf(init_err, sizeof(init_err), "%s", tmp_err);
+                }
+            }
         }
         (void)verify_ctrl_block(pid, st->ctrl_addr, &sc);
         if (init_rc != 0 && sc.hooked_syms == 0 && sc.hooked_libs == 0) {
-            snprintf(errbuf, errsz, "%s", init_err);
+            snprintf(errbuf, errsz, "%s", init_err[0] ? init_err : "Loi khoi tao GOT hook trong target");
             return -1;
         }
     }

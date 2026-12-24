@@ -486,15 +486,26 @@ object RamDaemonClient {
     ): Boolean {
         if (pid <= 1) return false
         val pkg = packageName.trim()
+        val stateGuard = """
+            [ -d /proc/$pid ] || exit 0
+            if [ -r /proc/$pid/status ]; then
+              ST=${'$'}(sed -n 's/^State:[[:space:]]*//p' /proc/$pid/status 2>/dev/null | { IFS= read -r s || [ -n "${'$'}s" ]; printf '%s' "${'$'}s"; })
+              case "${'$'}ST" in
+                Z*|X*|x*) exit 0 ;;
+              esac
+            fi
+        """.trimIndent()
         val cmd = if (pkg.isEmpty()) {
-            "[ -d /proc/$pid ] && echo OK"
+            "$stateGuard\necho OK"
         } else {
             val escapedPkg = shellEscape(pkg)
-            val pattern = if (exactOnly) escapedPkg else "$escapedPkg|$escapedPkg:*"
+            val pattern = if (exactOnly) escapedPkg else "$escapedPkg|$escapedPkg:*|$escapedPkg.*"
             """
+                $stateGuard
                 if [ -r /proc/$pid/cmdline ]; then
                   C=${'$'}(tr '\0' '\n' < /proc/$pid/cmdline 2>/dev/null | { IFS= read -r l || [ -n "${'$'}l" ]; [ -n "${'$'}l" ] && printf '%s' "${'$'}l"; })
-                  C=${'$'}{C%% *}
+                  set -- ${'$'}C
+                  C="${'$'}{1:-}"
                   case "${'$'}C" in
                     $pattern) echo OK ;;
                   esac
@@ -510,79 +521,107 @@ object RamDaemonClient {
         packageName: String,
         useRoot: Boolean
     ): Pair<Int, String> {
-        val pkg = packageName.trim()
+        val pkg = packageName.trim().split(Regex("\\s+")).firstOrNull().orEmpty()
         if (pkg.isEmpty()) return 0 to "Chưa nhập tên package"
 
         val (bin, workDir) = resolveRootEnv(context, useRoot)
         val escapedPkg = shellEscape(pkg)
         val escapedBin = shellEscape(bin)
 
-        // 1. Gọi nhanh bằng Module C binary 'findpid' (~2-4ms), fallback pidof nếu chưa có binary
-        val fastCmd = if (bin.isNotBlank()) {
-            """
-                if [ -x $escapedBin ]; then
-                  OUT=${'$'}($escapedBin findpid $escapedPkg 2>/dev/null || true)
-                  if [ -n "${'$'}OUT" ]; then
-                    echo "${'$'}OUT"
-                  fi
-                fi
-                if [ -z "${'$'}{OUT:-}" ]; then
-                  P=${'$'}(pidof $escapedPkg 2>/dev/null || true)
-                  if [ -n "${'$'}P" ]; then
-                    echo "PIDOF:${'$'}P"
-                  fi
-                fi
-            """.trimIndent()
-        } else {
-            "P=\$(pidof $escapedPkg 2>/dev/null || true); [ -n \"\$P\" ] && echo \"PIDOF:\$P\""
-        }
-        val fastReply = execCommand(useRoot, fastCmd, timeoutMs = 10_000L)
-
-        var pidFromBin = 0
-        val pidofCandidates = mutableListOf<Int>()
-        for (line in fastReply.output.lines()) {
-            val trimmed = line.trim()
-            if (trimmed.startsWith("PID=")) {
-                pidFromBin = trimmed.removePrefix("PID=").trim().toIntOrNull() ?: 0
-            } else if (trimmed.startsWith("PIDOF:")) {
-                trimmed.removePrefix("PIDOF:")
-                    .split(Regex("\\s+"))
-                    .mapNotNullTo(pidofCandidates) { it.trim().toIntOrNull()?.takeIf { id -> id > 1 } }
+        for (attempt in 0..1) {
+            if (attempt > 0) {
+                delay(180L)
             }
-        }
 
-        if (pidFromBin > 0) {
-            return pidFromBin to "Đã tìm thấy PID $pidFromBin cho $pkg"
-        }
-        if (pidofCandidates.isNotEmpty()) {
-            val pid = pidofCandidates.first()
-            return pid to "Đã tìm thấy PID $pid cho $pkg"
-        }
+            // 1. Gọi nhanh bằng Module C binary 'findpid' (~2-4ms, tự bỏ qua Zombie và ưu tiên VmRSS cao nhất), fallback pidof
+            val fastCmd = if (bin.isNotBlank()) {
+                """
+                    OUT=""
+                    if [ -x $escapedBin ]; then
+                      OUT=${'$'}($escapedBin findpid $escapedPkg 2>/dev/null || true)
+                      if [ -n "${'$'}OUT" ]; then
+                        echo "${'$'}OUT"
+                      fi
+                    fi
+                    if [ -z "${'$'}OUT" ]; then
+                      P=${'$'}(pidof $escapedPkg 2>/dev/null || true)
+                      if [ -n "${'$'}P" ]; then
+                        echo "PIDOF:${'$'}P"
+                      fi
+                    fi
+                """.trimIndent()
+            } else {
+                "P=\$(pidof $escapedPkg 2>/dev/null || true); [ -n \"\$P\" ] && echo \"PIDOF:\$P\""
+            }
+            val fastReply = execCommand(useRoot, fastCmd, timeoutMs = 10_000L)
 
-        // 2. Fallback: đối chiếu từ ps -A (1 lệnh duy nhất, không dùng vòng lặp /proc trong shell)
-        val procs = listProcesses(useRoot)
-        val exactMatch = procs
-            .filter { it.name == pkg }
-            .maxWithOrNull(compareBy<ProcessItem> { it.rssKb }.thenBy { it.pid })
-        if (exactMatch != null) {
-            return exactMatch.pid to "Đã tìm thấy PID ${exactMatch.pid} cho $pkg"
-        }
+            var pidFromBin = 0
+            val pidofCandidates = mutableListOf<Int>()
+            for (line in fastReply.output.lines()) {
+                val trimmed = line.trim()
+                if (trimmed.startsWith("PID=")) {
+                    pidFromBin = trimmed.removePrefix("PID=").trim().toIntOrNull() ?: 0
+                } else if (trimmed.startsWith("PIDOF:")) {
+                    trimmed.removePrefix("PIDOF:")
+                        .split(Regex("\\s+"))
+                        .mapNotNullTo(pidofCandidates) { it.trim().toIntOrNull()?.takeIf { id -> id > 1 } }
+                }
+            }
 
-        val subMatch = procs
-            .filter { it.name.startsWith("$pkg:") }
-            .maxWithOrNull(compareBy<ProcessItem> { it.rssKb }.thenBy { it.pid })
-        if (subMatch != null) {
-            return subMatch.pid to "Đã tìm thấy PID ${subMatch.pid} (${subMatch.name}) cho $pkg"
-        }
+            if (pidFromBin > 1) {
+                return pidFromBin to "Đã tìm thấy PID $pidFromBin cho $pkg"
+            }
 
-        // 3. Fallback cuối: --pkg daemon status
-        if (bin.isNotBlank()) {
-            val probeCmd = "cd ${shellEscape(workDir)} && $escapedBin --pkg $escapedPkg daemon status"
-            val probe = execCommand(useRoot, probeCmd)
-            val m = Regex("pid=(\\d+)").find(probe.output)
-            val pidFromStatus = m?.groupValues?.get(1)?.toIntOrNull() ?: 0
-            if (pidFromStatus > 0) {
-                return pidFromStatus to "Đã tìm thấy PID $pidFromStatus cho $pkg"
+            // 2. Lấy danh sách tiến trình từ native `sys_sync ps` / `ps -A` (không bỏ sót khi Toybox exit=1)
+            val procs = listProcesses(useRoot)
+
+            if (pidofCandidates.isNotEmpty()) {
+                if (pidofCandidates.size > 1 && procs.isNotEmpty()) {
+                    val candidateSet = pidofCandidates.toHashSet()
+                    val bestPidof = procs
+                        .filter { it.pid in candidateSet }
+                        .maxWithOrNull(compareBy<ProcessItem> { it.rssKb }.thenBy { it.pid })
+                    if (bestPidof != null) {
+                        return bestPidof.pid to "Đã tìm thấy PID ${bestPidof.pid} cho $pkg"
+                    }
+                }
+                for (cand in pidofCandidates) {
+                    if (isPidAliveForPackage(cand, pkg, useRoot, exactOnly = false)) {
+                        return cand to "Đã tìm thấy PID $cand cho $pkg"
+                    }
+                }
+            }
+
+            val exactMatch = procs
+                .filter { it.name == pkg || it.name.substringBefore('/') == pkg }
+                .maxWithOrNull(compareBy<ProcessItem> { it.rssKb }.thenBy { it.pid })
+            if (exactMatch != null) {
+                return exactMatch.pid to "Đã tìm thấy PID ${exactMatch.pid} cho $pkg"
+            }
+
+            val subMatch = procs
+                .filter { it.name.startsWith("$pkg:") }
+                .maxWithOrNull(compareBy<ProcessItem> { it.rssKb }.thenBy { it.pid })
+            if (subMatch != null) {
+                return subMatch.pid to "Đã tìm thấy PID ${subMatch.pid} (${subMatch.name}) cho $pkg"
+            }
+
+            val dotMatch = procs
+                .filter { it.name.startsWith("$pkg.") }
+                .maxWithOrNull(compareBy<ProcessItem> { it.rssKb }.thenBy { it.pid })
+            if (dotMatch != null) {
+                return dotMatch.pid to "Đã tìm thấy PID ${dotMatch.pid} (${dotMatch.name}) cho $pkg"
+            }
+
+            // 3. Fallback cuối: --pkg daemon status
+            if (bin.isNotBlank()) {
+                val probeCmd = "cd ${shellEscape(workDir)} && $escapedBin --pkg $escapedPkg daemon status"
+                val probe = execCommand(useRoot, probeCmd)
+                val m = Regex("pid=(\\d+)").find(probe.output)
+                val pidFromStatus = m?.groupValues?.get(1)?.toIntOrNull() ?: 0
+                if (pidFromStatus > 1) {
+                    return pidFromStatus to "Đã tìm thấy PID $pidFromStatus cho $pkg"
+                }
             }
         }
 
@@ -912,44 +951,103 @@ object RamDaemonClient {
         }
 
     suspend fun listProcesses(useRoot: Boolean): List<ProcessItem> = withContext(Dispatchers.IO) {
-        val cmd = """
-            ps -A -o PID,RSS,ARGS 2>/dev/null || ps -A -o PID,NAME 2>/dev/null || {
-              for d in /proc/[0-9]*; do
-                [ -r "${'$'}d/cmdline" ] || continue
-                c=${'$'}(tr '\0' '\n' < "${'$'}d/cmdline" 2>/dev/null | { IFS= read -r l || [ -n "${'$'}l" ]; [ -n "${'$'}l" ] && printf '%s' "${'$'}l"; })
-                c=${'$'}{c%% *}
-                [ -z "${'$'}c" ] && continue
-                r=""
-                if [ -r "${'$'}d/status" ]; then
-                  while IFS= read -r line; do
-                    case "${'$'}line" in
-                      VmRSS:*)
-                        set -- ${'$'}line
-                        r=${'$'}2
-                        break
-                        ;;
-                    esac
-                  done < "${'$'}d/status"
+        val bin = if (useRoot) {
+            cachedRootEnv?.first?.takeIf { it.isNotBlank() }
+                ?: appContext?.let { ctx -> resolveRootEnv(ctx, true).first.takeIf { it.isNotBlank() } }
+                ?: ""
+        } else {
+            ""
+        }
+        val nativePsPrefix = if (bin.isNotBlank()) {
+            val escapedBin = shellEscape(bin)
+            """
+                DONE=0
+                if [ -x $escapedBin ]; then
+                  NATIVE_OUT=${'$'}($escapedBin ps 2>/dev/null)
+                  if [ ${'$'}? -eq 0 ] && [ -n "${'$'}NATIVE_OUT" ]; then
+                    printf '%s\n' "${'$'}NATIVE_OUT"
+                    DONE=1
+                  fi
                 fi
-                echo "${'$'}{d#/proc/} ${'$'}{r:-0} ${'$'}c"
-              done
-            }
+            """.trimIndent()
+        } else {
+            "DONE=0"
+        }
+        val cmd = """
+            $nativePsPrefix
+            if [ "${'$'}DONE" -eq 0 ]; then
+              PS_OUT=${'$'}(ps -A -o PID,RSS,ARGS 2>/dev/null)
+              if [ -z "${'$'}PS_OUT" ]; then
+                PS_OUT=${'$'}(ps -A -o PID,RSS,NAME 2>/dev/null)
+              fi
+              if [ -z "${'$'}PS_OUT" ]; then
+                PS_OUT=${'$'}(ps -A -o PID,NAME 2>/dev/null)
+              fi
+              if [ -n "${'$'}PS_OUT" ]; then
+                printf '%s\n' "${'$'}PS_OUT"
+              else
+                for d in /proc/[0-9]*; do
+                  [ -r "${'$'}d/cmdline" ] || continue
+                  c=${'$'}(tr '\0' '\n' < "${'$'}d/cmdline" 2>/dev/null | { IFS= read -r l || [ -n "${'$'}l" ]; [ -n "${'$'}l" ] && printf '%s' "${'$'}l"; })
+                  set -- ${'$'}c
+                  c="${'$'}{1:-}"
+                  [ -z "${'$'}c" ] && continue
+                  r=""
+                  dead=0
+                  if [ -r "${'$'}d/status" ]; then
+                    while IFS= read -r line; do
+                      case "${'$'}line" in
+                        State:*)
+                          set -- ${'$'}line
+                          case "${'$'}{2:-}" in
+                            Z*|X*|x*) dead=1; break ;;
+                          esac
+                          ;;
+                        VmRSS:*)
+                          set -- ${'$'}line
+                          r=${'$'}2
+                          ;;
+                      esac
+                    done < "${'$'}d/status"
+                  fi
+                  [ "${'$'}dead" -eq 1 ] && continue
+                  echo "${'$'}{d#/proc/} ${'$'}{r:-0} ${'$'}c"
+                done
+              fi
+            fi
+            true
         """.trimIndent()
         val reply = execCommand(useRoot, cmd)
-        if (!reply.ok) return@withContext emptyList()
+        if (reply.output.isBlank() ||
+            reply.output.startsWith("Lỗi chạy su") ||
+            reply.output.startsWith("Lỗi chạy tiến trình") ||
+            reply.output.startsWith("Phiên su bị đóng") ||
+            reply.output.startsWith("Lệnh root quá thời gian")
+        ) {
+            return@withContext emptyList()
+        }
         val list = mutableListOf<ProcessItem>()
         for (line in reply.output.lines()) {
             val trimmed = line.trim()
-            if (trimmed.isEmpty() || trimmed.startsWith("PID", ignoreCase = true)) continue
+            if (trimmed.isEmpty() ||
+                trimmed.startsWith("PID", ignoreCase = true) ||
+                trimmed.startsWith("(exit=")
+            ) {
+                continue
+            }
             val parts = trimmed.split(Regex("\\s+"), limit = 3)
             if (parts.size < 2) continue
             val pid = parts[0].toIntOrNull() ?: continue
             if (pid <= 1) continue
-            val rssMaybe = if (parts.size >= 3) parts[1].toLongOrNull() else null
+            val secondToken = parts[1].trim()
+            val rssMaybe = if (parts.size >= 3) secondToken.toLongOrNull() else null
             val rssKb: Long
             val rawName: String
             if (rssMaybe != null) {
                 rssKb = rssMaybe
+                rawName = parts[2].trim()
+            } else if (parts.size >= 3 && (secondToken == "-" || secondToken.equals("N/A", ignoreCase = true))) {
+                rssKb = 0L
                 rawName = parts[2].trim()
             } else {
                 rssKb = 0L
@@ -1065,6 +1163,7 @@ object RamDaemonClient {
     """.trimIndent()
 
     private suspend fun stageSpeedhackInTargetCache(
+        pid: Int,
         pkg: String
     ): DaemonReply = withContext(Dispatchers.IO) {
         if (pkg.isBlank() || pkg.contains('/') || pkg.contains("..")) {
@@ -1077,8 +1176,17 @@ object RamDaemonClient {
               echo "ERR:Chua tim thay libtime_sync.so trong Module Core"
               exit 1
             fi
+            USER_ID=0
+            if [ -r /proc/$pid/status ]; then
+              UID_LINE=${'$'}(sed -n 's/^Uid:[[:space:]]*//p' /proc/$pid/status 2>/dev/null | { IFS= read -r u || [ -n "${'$'}u" ]; printf '%s' "${'$'}u"; })
+              set -- ${'$'}UID_LINE
+              TUID="${'$'}{1:-}"
+              if [ -n "${'$'}TUID" ] && [ "${'$'}TUID" -ge 100000 ] 2>/dev/null; then
+                USER_ID=${'$'}((TUID / 100000))
+              fi
+            fi
             APP_DIR=""
-            for base in /data/user/0 /data/data; do
+            for base in "/data/user/${'$'}USER_ID" /data/user/0 /data/data /data/user/*; do
               if [ -d "${'$'}base"/$escPkg ]; then
                 APP_DIR="${'$'}base"/$escPkg
                 break
@@ -1088,23 +1196,37 @@ object RamDaemonClient {
               echo "ERR:Khong tim thay thu muc du lieu cua $pkg"
               exit 1
             fi
-            STAGE_DIR="${'$'}APP_DIR/cache/.sys_cache"
-            STAGE_SO="${'$'}STAGE_DIR/libclk.so"
-            mkdir -p "${'$'}STAGE_DIR" 2>/dev/null || { echo "ERR:Khong tao duoc thu muc cache"; exit 1; }
             OWNER=${'$'}(stat -c '%u:%g' "${'$'}APP_DIR" 2>/dev/null || true)
-            chmod 0755 "${'$'}APP_DIR/cache" "${'$'}STAGE_DIR" 2>/dev/null || true
-            if [ ! -f "${'$'}STAGE_SO" ] || ! cmp -s "${'$'}SRC_SO" "${'$'}STAGE_SO" 2>/dev/null; then
-              cp -f "${'$'}SRC_SO" "${'$'}STAGE_SO.tmp" 2>/dev/null || cat "${'$'}SRC_SO" > "${'$'}STAGE_SO.tmp" 2>/dev/null || { rm -f "${'$'}STAGE_SO.tmp" 2>/dev/null; echo "ERR:Khong copy duoc libclk.so"; exit 1; }
-              chmod 0755 "${'$'}STAGE_SO.tmp" 2>/dev/null || true
-              mv -f "${'$'}STAGE_SO.tmp" "${'$'}STAGE_SO" 2>/dev/null || { rm -f "${'$'}STAGE_SO.tmp" 2>/dev/null; exit 1; }
-            else
-              chmod 0755 "${'$'}STAGE_SO" 2>/dev/null || true
+            STAGE_RES=""
+            for parent_sub in cache files; do
+              PARENT_DIR="${'$'}APP_DIR/${'$'}parent_sub"
+              STAGE_DIR="${'$'}PARENT_DIR/.sys_cache"
+              STAGE_SO="${'$'}STAGE_DIR/libclk.so"
+              mkdir -p "${'$'}STAGE_DIR" 2>/dev/null || continue
+              chmod 0755 "${'$'}PARENT_DIR" "${'$'}STAGE_DIR" 2>/dev/null || true
+              if [ ! -f "${'$'}STAGE_SO" ] || ! cmp -s "${'$'}SRC_SO" "${'$'}STAGE_SO" 2>/dev/null; then
+                cp -f "${'$'}SRC_SO" "${'$'}STAGE_SO.tmp" 2>/dev/null || cat "${'$'}SRC_SO" > "${'$'}STAGE_SO.tmp" 2>/dev/null || { rm -f "${'$'}STAGE_SO.tmp" 2>/dev/null; continue; }
+                chmod 0755 "${'$'}STAGE_SO.tmp" 2>/dev/null || true
+                mv -f "${'$'}STAGE_SO.tmp" "${'$'}STAGE_SO" 2>/dev/null || { rm -f "${'$'}STAGE_SO.tmp" 2>/dev/null; continue; }
+              else
+                chmod 0755 "${'$'}STAGE_SO" 2>/dev/null || true
+              fi
+              if [ -n "${'$'}OWNER" ]; then
+                chown "${'$'}OWNER" "${'$'}STAGE_DIR" "${'$'}STAGE_SO" 2>/dev/null || true
+              fi
+              if command -v chcon >/dev/null 2>&1; then
+                chcon u:object_r:apk_data_file:s0 "${'$'}STAGE_DIR" "${'$'}STAGE_SO" 2>/dev/null || \
+                chcon u:object_r:system_lib_file:s0 "${'$'}STAGE_DIR" "${'$'}STAGE_SO" 2>/dev/null || \
+                chcon u:object_r:system_file:s0 "${'$'}STAGE_DIR" "${'$'}STAGE_SO" 2>/dev/null || true
+              fi
+              STAGE_RES="${'$'}STAGE_SO"
+              break
+            done
+            if [ -z "${'$'}STAGE_RES" ]; then
+              echo "ERR:Khong chuan bi duoc libclk.so trong $pkg"
+              exit 1
             fi
-            if [ -n "${'$'}OWNER" ]; then
-              chown "${'$'}OWNER" "${'$'}STAGE_DIR" "${'$'}STAGE_SO" 2>/dev/null || true
-            fi
-            chcon u:object_r:apk_data_file:s0 "${'$'}STAGE_SO" 2>/dev/null || chcon u:object_r:system_file:s0 "${'$'}STAGE_SO" 2>/dev/null || true
-            echo "STAGED:${'$'}STAGE_SO"
+            echo "STAGED:${'$'}STAGE_RES"
         """.trimIndent()
         val res = execCommand(true, cmd, timeoutMs = 15_000L)
         val line = res.output.lines().firstOrNull { it.startsWith("STAGED:") }
@@ -1114,40 +1236,35 @@ object RamDaemonClient {
         DaemonReply(true, line.removePrefix("STAGED:").trim())
     }
 
-    private suspend fun stageSpeedhackLibrary(useRoot: Boolean): DaemonReply = withContext(Dispatchers.IO) {
-        if (!useRoot) {
-            return@withContext DaemonReply(false, "Tiêm nóng Speed Engine (GOT Hook) cần quyền Root; bạn vẫn có thể gắn địa chỉ TimeScale thủ công")
+    private suspend fun stageSpeedhackInDir(stagedDir: String): DaemonReply = withContext(Dispatchers.IO) {
+        val stagedSo = "$stagedDir/libclk.so"
+        val cmd = """
+            ${shellFindModuleSpeedhackSo("SRC_SO")}
+            if [ -z "${'$'}SRC_SO" ]; then
+              echo "ERR:Chua tim thay libtime_sync.so trong Module Core"
+              exit 1
+            fi
+            mkdir -p $stagedDir 2>/dev/null || exit 1
+            chmod 0755 $stagedDir 2>/dev/null || true
+            if [ ! -f $stagedSo ] || ! cmp -s "${'$'}SRC_SO" $stagedSo 2>/dev/null; then
+              cp -f "${'$'}SRC_SO" ${stagedSo}.tmp && chmod 0755 ${stagedSo}.tmp && mv -f ${stagedSo}.tmp $stagedSo
+            else
+              chmod 0755 $stagedSo 2>/dev/null || true
+            fi
+            if command -v chcon >/dev/null 2>&1; then
+              chcon u:object_r:apk_data_file:s0 $stagedDir $stagedSo 2>/dev/null || \
+              chcon u:object_r:system_lib_file:s0 $stagedDir $stagedSo 2>/dev/null || \
+              chcon u:object_r:system_file:s0 $stagedDir $stagedSo 2>/dev/null || \
+              chcon u:object_r:magisk_file:s0 $stagedDir $stagedSo 2>/dev/null || true
+            fi
+            echo "STAGED:$stagedSo"
+        """.trimIndent()
+        val res = execCommand(true, cmd, timeoutMs = 15_000L)
+        if (res.ok && res.output.contains("STAGED:")) {
+            DaemonReply(true, stagedSo)
+        } else {
+            DaemonReply(false, res.output.ifBlank { "Không chuẩn bị được $stagedSo" })
         }
-        val stageDirs = listOf("/data/adb/tmp/.sys_cache", "/dev/.sys_cache", "/data/local/tmp/.sys_cache")
-        for (stagedDir in stageDirs) {
-            val stagedSo = "$stagedDir/libclk.so"
-            val cmd = """
-                ${shellFindModuleSpeedhackSo("SRC_SO")}
-                if [ -z "${'$'}SRC_SO" ]; then
-                  echo "ERR:Chua tim thay libtime_sync.so trong Module Core"
-                  exit 1
-                fi
-                for oldw in ${'$'}(getprop 2>/dev/null | grep -E '^\[wrap\.[^]]+\]:.*(libtime_sync|libspeedhack|libclk\.so|\.sys_cache)' | sed -n 's/^\[\(wrap\.[^]]*\)\].*/\1/p'); do
-                  setprop "${'$'}oldw" "" 2>/dev/null || true
-                done
-                rm -f /data/local/tmp/libtime_sync.so /data/local/tmp/libspeedhack.so 2>/dev/null || true
-                mkdir -p $stagedDir 2>/dev/null || exit 1
-                chmod 0755 $stagedDir 2>/dev/null || true
-                chcon u:object_r:magisk_file:s0 $stagedDir 2>/dev/null || chcon u:object_r:adb_data_file:s0 $stagedDir 2>/dev/null || chcon u:object_r:apk_data_file:s0 $stagedDir 2>/dev/null || chcon u:object_r:system_file:s0 $stagedDir 2>/dev/null || true
-                if [ ! -f $stagedSo ] || ! cmp -s "${'$'}SRC_SO" $stagedSo 2>/dev/null; then
-                  cp -f "${'$'}SRC_SO" ${stagedSo}.tmp && chmod 0755 ${stagedSo}.tmp && mv -f ${stagedSo}.tmp $stagedSo
-                else
-                  chmod 0755 $stagedSo 2>/dev/null || true
-                fi
-                chcon u:object_r:magisk_file:s0 $stagedSo 2>/dev/null || chcon u:object_r:adb_data_file:s0 $stagedSo 2>/dev/null || chcon u:object_r:apk_data_file:s0 $stagedSo 2>/dev/null || chcon u:object_r:system_file:s0 $stagedSo 2>/dev/null || true
-                echo "STAGED:$stagedSo"
-            """.trimIndent()
-            val res = execCommand(true, cmd, timeoutMs = 15_000L)
-            if (res.ok && res.output.contains("STAGED:")) {
-                return@withContext DaemonReply(true, stagedSo)
-            }
-        }
-        DaemonReply(false, "Chưa tìm thấy libtime_sync.so trong Module Core")
     }
 
     suspend fun enableLiveSpeedhack(
@@ -1175,66 +1292,127 @@ object RamDaemonClient {
             return DaemonReply(false, "Không hỗ trợ hook tiến trình hệ thống ($pkg)")
         }
 
-        val stageRes = stageSpeedhackLibrary(useRoot)
-        if (!stageRes.ok) {
-            return stageRes
+        // Verify active module + check what paths the target PID can actually access in its mount/UID namespace
+        val probeCmd = """
+            ${shellFindModuleSpeedhackSo("SRC_SO")}
+            if [ -z "${'$'}SRC_SO" ]; then
+              echo "ERR:Chua tim thay libtime_sync.so trong Module Core"
+              exit 1
+            fi
+            for oldw in ${'$'}(getprop 2>/dev/null | grep -E '^\[wrap\.[^]]+\]:.*(libtime_sync|libspeedhack|libclk\.so|\.sys_cache)' | sed -n 's/^\[\(wrap\.[^]]*\)\].*/\1/p'); do
+              setprop "${'$'}oldw" "" 2>/dev/null || true
+            done
+            rm -f /data/local/tmp/libtime_sync.so /data/local/tmp/libspeedhack.so 2>/dev/null || true
+            TUID=10000
+            if [ -r /proc/$pid/status ]; then
+              UID_LINE=${'$'}(sed -n 's/^Uid:[[:space:]]*//p' /proc/$pid/status 2>/dev/null | { IFS= read -r u || [ -n "${'$'}u" ]; printf '%s' "${'$'}u"; })
+              set -- ${'$'}UID_LINE
+              [ -n "${'$'}{1:-}" ] && TUID="${'$'}1"
+            fi
+            echo "TUID:${'$'}TUID"
+            if [ -f /proc/$pid/root${MODULE_SYSTEM_LIB} ]; then
+              echo "SYS_VISIBLE:1"
+            elif [ -f ${shellEscape(MODULE_SYSTEM_LIB)} ] && [ ! -r /proc/$pid/root/system ]; then
+              echo "SYS_VISIBLE:1"
+            else
+              echo "SYS_VISIBLE:0"
+            fi
+            if [ -r /proc/$pid/cmdline ]; then
+              C=${'$'}(tr '\0' '\n' < /proc/$pid/cmdline 2>/dev/null | { IFS= read -r l || [ -n "${'$'}l" ]; printf '%s' "${'$'}l"; })
+              set -- ${'$'}C
+              echo "TPKG:${'$'}{1:-}"
+            fi
+        """.trimIndent()
+        val probeRes = execCommand(true, probeCmd, timeoutMs = 10_000L)
+        if (!probeRes.ok || probeRes.output.contains("ERR:")) {
+            val errMsg = probeRes.output.lines().firstOrNull { it.startsWith("ERR:") }
+                ?.removePrefix("ERR:")?.trim()
+                ?: "Chưa tìm thấy libtime_sync.so trong Module Core"
+            return DaemonReply(false, errMsg)
         }
-        val directSo = stageRes.output.trim()
 
-        val sleepFlag = if (hookSleep) 1 else 0
-        val directReply = sendSocketCommand(pid, token, "speed_enable $directSo $sleepFlag")
-        if (directReply.ok && directReply.output.trim().startsWith("SPEED_OK")) {
-            return directReply
-        }
-
-        // Check if anti-cheat killed the target process during injection attempt
-        if (!isPidAliveForPackage(pid, pkg, useRoot)) {
-            return DaemonReply(
-                false,
-                "Game đã tự đóng (Anti-cheat phát hiện ptrace attach và kill tiến trình). Hãy dùng tính năng Gắn ô nhớ TimeScale thủ công thay vì tiêm nóng .so."
-            )
-        }
-
-        val out = directReply.output.trim()
-        if (out.contains("Lenh khong hop le") ||
-            out.contains("32-bit") ||
-            out.contains("64-bit") ||
-            out.contains("TracerPid=") ||
-            out.contains("ptrace attach")
-        ) {
-            return directReply
-        }
-
-        var lastReply = directReply
+        val probeLines = probeRes.output.lines()
+        val sysVisible = probeLines.any { it.trim() == "SYS_VISIBLE:1" }
+        val targetUid = probeLines.firstOrNull { it.startsWith("TUID:") }
+            ?.removePrefix("TUID:")?.trim()?.toIntOrNull() ?: 10000
         var targetPkg = pkg
         if (targetPkg.isBlank()) {
-            val cmdlineRes = execCommand(true, "tr '\\0' '\\n' < /proc/$pid/cmdline 2>/dev/null | head -n 1")
-            targetPkg = cmdlineRes.output.trim().substringBefore(':')
+            targetPkg = probeLines.firstOrNull { it.startsWith("TPKG:") }
+                ?.removePrefix("TPKG:")?.trim()?.substringBefore(':').orEmpty()
         }
 
+        val candidates = mutableListOf<String>()
+        if (sysVisible) {
+            candidates.add(MODULE_SYSTEM_LIB)
+        }
         if (targetPkg.isNotBlank()) {
-            val cacheStage = stageSpeedhackInTargetCache(targetPkg)
+            val cacheStage = stageSpeedhackInTargetCache(pid, targetPkg)
             if (cacheStage.ok) {
-                val cacheReply = sendSocketCommand(pid, token, "speed_enable ${cacheStage.output.trim()} $sleepFlag")
-                if (cacheReply.ok && cacheReply.output.trim().startsWith("SPEED_OK")) {
-                    return cacheReply
-                }
-                if (cacheReply.output.isNotBlank()) {
-                    lastReply = cacheReply
-                }
+                candidates.add(cacheStage.output.trim())
+            }
+        }
+        val devStage = stageSpeedhackInDir("/dev/.sys_cache")
+        if (devStage.ok) {
+            candidates.add(devStage.output.trim())
+        }
+        val tmpStage = stageSpeedhackInDir("/data/local/tmp/.sys_cache")
+        if (tmpStage.ok) {
+            candidates.add(tmpStage.output.trim())
+        }
+        if (targetUid == 0) {
+            val adbStage = stageSpeedhackInDir("/data/adb/tmp/.sys_cache")
+            if (adbStage.ok) {
+                candidates.add(adbStage.output.trim())
             }
         }
 
-        val sysLibReply = execCommand(true, "[ -f ${shellEscape(MODULE_SYSTEM_LIB)} ] && echo OK || true")
-        if (sysLibReply.output.lines().any { it.trim() == "OK" }) {
-            val sysReply = sendSocketCommand(pid, token, "speed_enable $MODULE_SYSTEM_LIB $sleepFlag")
-            if (sysReply.ok && sysReply.output.trim().startsWith("SPEED_OK")) {
-                return sysReply
-            }
-            if (sysReply.output.isNotBlank()) {
-                lastReply = sysReply
+        if (candidates.isEmpty()) {
+            return DaemonReply(false, "Chưa chuẩn bị được thư viện libtime_sync.so cho tiến trình mục tiêu")
+        }
+
+        val sleepFlag = if (hookSleep) 1 else 0
+        var lastReply = DaemonReply(false, "Không thể tăng tốc")
+
+        for (soPath in candidates.distinct()) {
+            for (tryIdx in 0..1) {
+                val reply = sendSocketCommand(pid, token, "speed_enable $soPath $sleepFlag")
+                if (reply.ok && reply.output.trim().startsWith("SPEED_OK")) {
+                    return reply
+                }
+
+                // Target process closed during attach/injection
+                if (!isPidAliveForPackage(pid, targetPkg, useRoot)) {
+                    return DaemonReply(false, "Không thể tăng tốc")
+                }
+
+                val out = reply.output.trim()
+                if (out.contains("TracerPid=")) {
+                    return DaemonReply(false, "Không thể tăng tốc")
+                }
+                if (out.isNotEmpty()) {
+                    lastReply = DaemonReply(false, out.removePrefix("SPEED_ERR").trim().ifEmpty { out })
+                }
+                if (out.contains("Lenh khong hop le") ||
+                    out.contains("32-bit") ||
+                    out.contains("64-bit") ||
+                    out.contains("Khong tim duoc symbol he thong") ||
+                    out.contains("khong tim thay GOT")
+                ) {
+                    return lastReply
+                }
+
+                // Retry once on transient ptrace attach/hang before switching to next path
+                val isTransientPtrace = out.contains("ptrace attach") ||
+                    out.contains("bi treo") ||
+                    out.contains("waitpid")
+                if (isTransientPtrace && tryIdx == 0) {
+                    delay(250L)
+                    continue
+                }
+                break
             }
         }
+
         return lastReply
     }
 

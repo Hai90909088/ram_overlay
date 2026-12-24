@@ -1384,7 +1384,7 @@ static size_t hook_one_elf(uintptr_t base, const LibcPair *pairs, size_t npairs)
     }
 
     /* Fallback for Android packed relocations / BIND_NOW / DT_RELR in PT_GNU_RELRO / GOT */
-    if (has_android_packed && relro_vaddr != 0 &&
+    if ((has_android_packed || hooked == 0) && relro_vaddr != 0 &&
         relro_memsz >= sizeof(uintptr_t) && relro_memsz <= 32U * 1024U * 1024U && npairs > 0) {
         uintptr_t r_start = load_bias + relro_vaddr;
         uintptr_t r_end = r_start + relro_memsz;

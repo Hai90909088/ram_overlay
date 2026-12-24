@@ -1370,7 +1370,11 @@ class FloatingOverlayService : Service() {
         menuBinding.tvSpeedTelemetry.text = if (engineParts.isNotEmpty()) {
             "⚡ ${engineParts.joinToString(" · ")}"
         } else if (lastSpeedError.isNotBlank()) {
-            "⚠ Lỗi tiêm (PID ${if (prefs.pid > 0) prefs.pid else "----"}): $lastSpeedError"
+            if (lastSpeedError == "Không thể tăng tốc") {
+                "⚠ Không thể tăng tốc"
+            } else {
+                "⚠ Lỗi tiêm (PID ${if (prefs.pid > 0) prefs.pid else "----"}): $lastSpeedError"
+            }
         } else {
             "Chưa kích hoạt cho PID ${if (prefs.pid > 0) prefs.pid else "----"} — tiêm trực tiếp (không restart) hoặc gắn TimeScale"
         }
@@ -1578,7 +1582,7 @@ class FloatingOverlayService : Service() {
                         renderSpeedUi()
                     } else {
                         val errMsg = res.output.trim().removePrefix("SPEED_ERR").trim()
-                            .ifEmpty { "Không tiêm được Speed Engine — hãy thử Gắn ô nhớ TimeScale" }
+                            .ifEmpty { "Không thể tăng tốc" }
                         lastSpeedError = errMsg
                         renderSpeedUi()
                     }
@@ -2185,13 +2189,21 @@ class FloatingOverlayService : Service() {
                 explicitPid,
                 prefs.useRoot
             )
-            if (res.pid > 0) {
+            if (res.pid > 0 && res.ok) {
                 prefs.pid = res.pid
                 menuBinding.etOverlayPid.setText(res.pid.toString())
+            } else {
+                prefs.pid = 0
+                prefs.token = ""
+                menuBinding.etOverlayPid.setText("")
+                menuBinding.etOverlayToken.setText("")
             }
-            if (res.token.isNotBlank()) {
+            if (res.token.isNotBlank() && res.ok) {
                 prefs.token = res.token
                 menuBinding.etOverlayToken.setText(res.token)
+            } else {
+                prefs.token = ""
+                menuBinding.etOverlayToken.setText("")
             }
             logConsole(res.log)
             syncHeaderAndFields(res.ok)
@@ -2202,6 +2214,11 @@ class FloatingOverlayService : Service() {
                 } else if (currentTabIndex == 3) {
                     refreshSpeedStatus()
                 }
+            } else {
+                prefs.pid = 0
+                prefs.token = ""
+                menuBinding.etOverlayPid.setText("")
+                menuBinding.etOverlayToken.setText("")
             }
         }
     }
