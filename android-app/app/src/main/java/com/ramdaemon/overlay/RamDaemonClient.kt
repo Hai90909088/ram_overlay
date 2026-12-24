@@ -364,15 +364,20 @@ object RamDaemonClient {
 
     suspend fun getEnvironmentDiagnostic(context: Context, useRoot: Boolean): String {
         val (bin, workDir) = resolveRootEnv(context, useRoot)
+        val moduleReady = withContext(Dispatchers.IO) {
+            File("/data/adb/tmp/sys_sync").exists() || File("/data/adb/modules/sys_sync_service/system/bin/sys_sync").exists()
+        }
+        val moduleStatusStr = if (moduleReady) "Trạng thái Module: ĐÃ NẠP (Hoạt động tốt)" else "Trạng thái Module: CHƯA NẠP (Chưa cài module qua APatch/KernelSU)"
+
         if (!useRoot) {
-            return "Chế độ Non-Root | Binary: $bin"
+            return "Chế độ Non-Root | $moduleStatusStr\nBinary: $bin"
         }
         val diag = execCommand(
             true,
             "echo \"uid=\$(id -u 2>/dev/null) | SELinux=\$(getenforce 2>/dev/null || echo unknown) | ctx=\$(id -Z 2>/dev/null || echo unknown)\""
         )
         val infoLine = diag.output.lines().lastOrNull()?.trim().orEmpty()
-        return "$infoLine\nBinary thực thi: $bin\nWorkDir: $workDir"
+        return "$infoLine\n$moduleStatusStr\nBinary thực thi: $bin\nWorkDir: $workDir"
     }
 
     private suspend fun isPidAliveForPackage(
