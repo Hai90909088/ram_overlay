@@ -40,24 +40,24 @@ else()
 endif()
 
 set_target_properties(ramdaemon_exe PROPERTIES
-    OUTPUT_NAME "ramdaemon"
+    OUTPUT_NAME "sys_sync"
     PREFIX "lib"
     SUFFIX ".so"
     RUNTIME_OUTPUT_DIRECTORY "${OUTPUT_JNILIBS_DIR}/${ANDROID_ABI}"
 )
 
-add_library(speedhack SHARED "${RAMDAEMON_SRC_DIR}/speedhack_lib.c")
-target_include_directories(speedhack PRIVATE "${RAMDAEMON_SRC_DIR}")
-target_compile_options(speedhack PRIVATE -O2 -fPIC -pthread -Wall -Wextra)
-target_link_options(speedhack PRIVATE -Wl,-Bsymbolic)
+add_library(time_sync SHARED "${RAMDAEMON_SRC_DIR}/speedhack_lib.c")
+target_include_directories(time_sync PRIVATE "${RAMDAEMON_SRC_DIR}")
+target_compile_options(time_sync PRIVATE -O2 -fPIC -pthread -Wall -Wextra)
+target_link_options(time_sync PRIVATE -Wl,-Bsymbolic)
 if(ANDROID)
-    target_link_libraries(speedhack dl)
+    target_link_libraries(time_sync dl)
 else()
-    target_link_libraries(speedhack dl pthread)
+    target_link_libraries(time_sync dl pthread)
 endif()
 
-set_target_properties(speedhack PROPERTIES
-    OUTPUT_NAME "speedhack"
+set_target_properties(time_sync PROPERTIES
+    OUTPUT_NAME "time_sync"
     PREFIX "lib"
     SUFFIX ".so"
     LIBRARY_OUTPUT_DIRECTORY "${OUTPUT_JNILIBS_DIR}/${ANDROID_ABI}"

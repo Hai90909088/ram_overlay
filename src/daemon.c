@@ -63,13 +63,13 @@ static void daemon_close_extra_fds(void) {
 #define MAILBOX_POLL_MS 20
 
 // Mailbox bang file trong thu muc lam viec (thu muc files cua app): app
-// ghi .ramdaemon_req_<pid> (token\nlenh), daemon doc roi xoa, tra ket qua
-// vao .ramdaemon_resp_<pid>. Dung khi app KHONG duoc phep connect() toi
+// ghi .sys_sync_req_<pid> (token\nlenh), daemon doc roi xoa, tra ket qua
+// vao .sys_sync_resp_<pid>. Dung khi app KHONG duoc phep connect() toi
 // socket cua domain root (SELinux chan connectto untrusted_app -> magisk).
 static void mailbox_paths(int pid, char *req, char *resp_tmp, char *resp, size_t sz) {
-    snprintf(req, sz, ".ramdaemon_req_%d", pid);
-    snprintf(resp_tmp, sz, ".ramdaemon_resp_%d.tmp", pid);
-    snprintf(resp, sz, ".ramdaemon_resp_%d", pid);
+    snprintf(req, sz, ".sys_sync_req_%d", pid);
+    snprintf(resp_tmp, sz, ".sys_sync_resp_%d.tmp", pid);
+    snprintf(resp, sz, ".sys_sync_resp_%d", pid);
 }
 
 // Tra 1 neu doc duoc 1 request (va xoa file request), 0 neu khong co.
@@ -109,7 +109,7 @@ static socklen_t build_abstract_addr(struct sockaddr_un *addr, int pid) {
 }
 
 static void token_path(int pid, char *out, size_t outsz) {
-    snprintf(out, outsz, ".ramdaemon_token_%d", pid);
+    snprintf(out, outsz, ".sys_sync_token_%d", pid);
 }
 
 static void generate_token_hex(char *out_hex /* >= TOKEN_BYTES*2+1 */) {
@@ -460,7 +460,7 @@ static void handle_command(int pid, ScanState *state, char *line, FILE *out) {
         }
 
         char fpath[64];
-        snprintf(fpath, sizeof(fpath), ".ramdaemon_freeze_%d.bin", pid);
+        snprintf(fpath, sizeof(fpath), ".sys_sync_freeze_%d.bin", pid);
         FreezeList list;
         if (freeze_list_load(fpath, &list) != 0) memset(&list, 0, sizeof(list));
         freeze_list_add(&list, addr, type, value);
@@ -474,7 +474,7 @@ static void handle_command(int pid, ScanState *state, char *line, FILE *out) {
         ValueType rtype;
         int has_type = (n >= 3 && parse_type(tokens[2], &rtype) == 0);
         char fpath[64];
-        snprintf(fpath, sizeof(fpath), ".ramdaemon_freeze_%d.bin", pid);
+        snprintf(fpath, sizeof(fpath), ".sys_sync_freeze_%d.bin", pid);
         FreezeList list;
         if (freeze_list_load(fpath, &list) != 0) { fprintf(out, "Chua co danh sach freeze\n"); return; }
         int rc = has_type ? freeze_list_remove_typed(&list, addr, rtype)
@@ -489,7 +489,7 @@ static void handle_command(int pid, ScanState *state, char *line, FILE *out) {
 
     } else if (strcmp(cmd, "freeze_list") == 0) {
         char fpath[64];
-        snprintf(fpath, sizeof(fpath), ".ramdaemon_freeze_%d.bin", pid);
+        snprintf(fpath, sizeof(fpath), ".sys_sync_freeze_%d.bin", pid);
         FreezeList list;
         if (freeze_list_load(fpath, &list) != 0) { fprintf(out, "Danh sach freeze rong\n"); return; }
         size_t cnt = list.count;
@@ -528,7 +528,7 @@ static void handle_command(int pid, ScanState *state, char *line, FILE *out) {
     } else if (strcmp(cmd, "freeze_clear") == 0) {
         freeze_stop(pid);
         char fpath[64], ftmp[80];
-        snprintf(fpath, sizeof(fpath), ".ramdaemon_freeze_%d.bin", pid);
+        snprintf(fpath, sizeof(fpath), ".sys_sync_freeze_%d.bin", pid);
         snprintf(ftmp, sizeof(ftmp), "%s.tmp", fpath);
         unlink(ftmp);
         unlink(fpath);
@@ -681,7 +681,7 @@ static void handle_command(int pid, ScanState *state, char *line, FILE *out) {
         }
 
         char fpath[64];
-        snprintf(fpath, sizeof(fpath), ".ramdaemon_freeze_%d.bin", pid);
+        snprintf(fpath, sizeof(fpath), ".sys_sync_freeze_%d.bin", pid);
         FreezeList list;
         if (freeze_list_load(fpath, &list) != 0) memset(&list, 0, sizeof(list));
 
@@ -708,7 +708,7 @@ static void handle_command(int pid, ScanState *state, char *line, FILE *out) {
     } else if (strcmp(cmd, "freeze_edit_all") == 0) {
         if (n < 2) { fprintf(out, "Dung: freeze_edit_all <value>\n"); return; }
         char fpath[64];
-        snprintf(fpath, sizeof(fpath), ".ramdaemon_freeze_%d.bin", pid);
+        snprintf(fpath, sizeof(fpath), ".sys_sync_freeze_%d.bin", pid);
         FreezeList list;
         if (freeze_list_load(fpath, &list) != 0 || list.count == 0) {
             freeze_list_free(&list);

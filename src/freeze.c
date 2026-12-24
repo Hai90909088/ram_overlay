@@ -160,11 +160,11 @@ int freeze_list_remove_typed(FreezeList *list, uint64_t addr, ValueType type) {
 }
 
 static void pid_file_path(int pid, char *out, size_t outsz) {
-    snprintf(out, outsz, ".ramdaemon_freeze_%d.pid", pid);
+    snprintf(out, outsz, ".sys_sync_freeze_%d.pid", pid);
 }
 
 static void list_file_path(int pid, char *out, size_t outsz) {
-    snprintf(out, outsz, ".ramdaemon_freeze_%d.bin", pid);
+    snprintf(out, outsz, ".sys_sync_freeze_%d.bin", pid);
 }
 
 int freeze_status(int pid, int *out_pid) {

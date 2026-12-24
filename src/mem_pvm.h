@@ -4,10 +4,7 @@
 #include <stdint.h>
 #include <sys/types.h>
 
-// Tra ve 1 neu APatch KPM (ramdaemon_kpm.kpm) dang hoat dong trong kernel, 0 neu khong.
-int mem_kpm_available(void);
-
-// Doc/ghi 1 vung lien tuc qua KPM kernel bridge (neu co) hoac process_vm_readv/writev.
+// Doc/ghi 1 vung lien tuc qua user space syscall process_vm_readv/writev.
 ssize_t mem_read_pvm(pid_t pid, uint64_t addr, void *buf, size_t len);
 ssize_t mem_write_pvm(pid_t pid, uint64_t addr, const void *buf, size_t len);
 

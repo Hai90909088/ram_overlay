@@ -835,7 +835,7 @@ static int should_hook_lib_path(const char *path) {
     if (!is_elf_backing_path(path)) return 0;
 
     const char *b = str_basename(path);
-    if (strstr(b, "libclk.so") || strstr(b, "libspeedhack") || strstr(b, "libramdaemon")) return 0;
+    if (strstr(b, "libclk.so") || strstr(b, "libtime_sync") || strstr(b, "libspeedhack") || strstr(b, "libsys_sync") || strstr(b, "libramdaemon")) return 0;
     if (strcmp(b, "libc.so") == 0 || strcmp(b, "libdl.so") == 0 || strcmp(b, "libm.so") == 0) return 0;
     if (strcmp(b, "linker") == 0 || strcmp(b, "linker64") == 0) return 0;
     if (str_starts_with(b, "libbinder") || str_starts_with(b, "libhidl") ||

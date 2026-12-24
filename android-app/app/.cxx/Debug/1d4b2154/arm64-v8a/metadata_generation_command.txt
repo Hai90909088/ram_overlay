@@ -1,0 +1,20 @@
+                        -H/app/applet/app/src/main/cpp
+-DCMAKE_SYSTEM_NAME=Android
+-DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+-DCMAKE_SYSTEM_VERSION=26
+-DANDROID_PLATFORM=android-26
+-DANDROID_ABI=arm64-v8a
+-DCMAKE_ANDROID_ARCH_ABI=arm64-v8a
+-DANDROID_NDK=/opt/android/sdk/ndk/26.3.11579264
+-DCMAKE_ANDROID_NDK=/opt/android/sdk/ndk/26.3.11579264
+-DCMAKE_TOOLCHAIN_FILE=/opt/android/sdk/ndk/26.3.11579264/build/cmake/android.toolchain.cmake
+-DCMAKE_MAKE_PROGRAM=/opt/android/sdk/cmake/3.22.1/bin/ninja
+-DCMAKE_LIBRARY_OUTPUT_DIRECTORY=/app/applet/app/build/intermediates/cxx/Debug/1d4b2154/obj/arm64-v8a
+-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=/app/applet/app/build/intermediates/cxx/Debug/1d4b2154/obj/arm64-v8a
+-DCMAKE_BUILD_TYPE=Debug
+-B/app/applet/app/.cxx/Debug/1d4b2154/arm64-v8a
+-GNinja
+-DRAMDAEMON_SRC_DIR=/app/applet/src
+-DOUTPUT_JNILIBS_DIR=/app/applet/app/build/generated/jniLibs
+                        Build command args: []
+                        Version: 2

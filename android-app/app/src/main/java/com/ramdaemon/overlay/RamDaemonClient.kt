@@ -67,10 +67,14 @@ object RamDaemonClient {
     }
 
     fun getBuiltInBinaryPath(context: Context): String {
+        val fNew = File(context.applicationInfo.nativeLibraryDir, "libsys_sync.so")
+        if (fNew.exists()) return fNew.absolutePath
         return File(context.applicationInfo.nativeLibraryDir, "libramdaemon.so").absolutePath
     }
 
     fun getSpeedhackLibPath(context: Context): String {
+        val fNew = File(context.applicationInfo.nativeLibraryDir, "libtime_sync.so")
+        if (fNew.exists()) return fNew.absolutePath
         return File(context.applicationInfo.nativeLibraryDir, "libspeedhack.so").absolutePath
     }
 
@@ -302,10 +306,15 @@ object RamDaemonClient {
 
         return envStageLock.withLock {
             cachedRootEnv?.let { return@withLock it }
-            val candidates = listOf("/data/local/tmp/.sys_sync", "/dev/.sys_sync")
+            val candidates = listOf(
+                "/data/adb/tmp",
+                "/data/adb/.sys_sync",
+                "/dev/.sys_sync",
+                "/data/local/tmp/.sys_sync"
+            )
 
             for (stageDir in candidates) {
-                val stageBin = "$stageDir/ramdaemon"
+                val stageBin = "$stageDir/sys_sync"
                 val stageCmd = """
                     DIR=${shellEscape(stageDir)}
                     SRC=${shellEscape(srcBin)}
@@ -325,6 +334,9 @@ object RamDaemonClient {
                       (cp -f "${'$'}SRC" "${'$'}TMP_BIN" 2>/dev/null || cat "${'$'}SRC" > "${'$'}TMP_BIN" 2>/dev/null) || { rm -f "${'$'}TMP_BIN" 2>/dev/null; exit 1; }
                       chmod 0755 "${'$'}TMP_BIN" 2>/dev/null || { rm -f "${'$'}TMP_BIN" 2>/dev/null; exit 1; }
                       if command -v chcon >/dev/null 2>&1; then
+                        chcon u:object_r:magisk_file:s0 "${'$'}DIR" "${'$'}TMP_BIN" 2>/dev/null || \
+                        chcon u:object_r:adb_data_file:s0 "${'$'}DIR" "${'$'}TMP_BIN" 2>/dev/null || \
+                        chcon u:object_r:device:s0 "${'$'}DIR" "${'$'}TMP_BIN" 2>/dev/null || \
                         chcon u:object_r:shell_data_file:s0 "${'$'}DIR" "${'$'}TMP_BIN" 2>/dev/null || true
                       fi
                       mv -f "${'$'}TMP_BIN" "${'$'}BIN" 2>/dev/null || { rm -f "${'$'}TMP_BIN" 2>/dev/null; exit 1; }
@@ -359,13 +371,8 @@ object RamDaemonClient {
             true,
             "echo \"uid=\$(id -u 2>/dev/null) | SELinux=\$(getenforce 2>/dev/null || echo unknown) | ctx=\$(id -Z 2>/dev/null || echo unknown)\""
         )
-        val kpmCheck = execCommand(
-            true,
-            "lsmod | grep -i ramdaemon >/dev/null 2>&1 && echo 'KPM_LOADED' || (dmesg | grep -i ramdaemon_kpm >/dev/null 2>&1 && echo 'KPM_LOADED' || echo 'KPM_NOT_LOADED')"
-        )
-        val kpmStatus = if (kpmCheck.output.contains("KPM_LOADED")) "APatch KPM: Đã nạp (Kernel Space [OK])" else "APatch KPM: Chưa nạp / Dùng PVM (User Space)"
         val infoLine = diag.output.lines().lastOrNull()?.trim().orEmpty()
-        return "$infoLine\n$kpmStatus\nBinary thực thi: $bin\nWorkDir: $workDir"
+        return "$infoLine\nBinary thực thi: $bin\nWorkDir: $workDir"
     }
 
     private suspend fun isPidAliveForPackage(
@@ -474,15 +481,18 @@ object RamDaemonClient {
     }
 
     suspend fun readSavedToken(context: Context, pid: Int, useRoot: Boolean): String {
-        val localTokenFile = File(getWorkDir(context), ".ramdaemon_token_$pid")
-        if (localTokenFile.exists() && localTokenFile.canRead()) {
-            val text = localTokenFile.readText().trim()
-            if (text.length == 32) return text
+        for (name in listOf(".sys_sync_token_$pid", ".ramdaemon_token_$pid")) {
+            val localTokenFile = File(getWorkDir(context), name)
+            if (localTokenFile.exists() && localTokenFile.canRead()) {
+                val text = localTokenFile.readText().trim()
+                if (text.length == 32) return text
+            }
         }
         if (useRoot) {
             val (_, workDir) = resolveRootEnv(context, true)
-            val rootTokenPath = "$workDir/.ramdaemon_token_$pid"
-            val catReply = execCommand(true, "cat ${shellEscape(rootTokenPath)} 2>/dev/null || cat ${shellEscape(localTokenFile.absolutePath)} 2>/dev/null")
+            val rootTokenPath = "$workDir/.sys_sync_token_$pid"
+            val fallbackPath = "$workDir/.ramdaemon_token_$pid"
+            val catReply = execCommand(true, "cat ${shellEscape(rootTokenPath)} 2>/dev/null || cat ${shellEscape(fallbackPath)} 2>/dev/null")
             val tok = catReply.output.trim()
             if (tok.length == 32) return tok
         }
@@ -511,7 +521,7 @@ object RamDaemonClient {
         getWorkDir(context)
         val srcBin = getBuiltInBinaryPath(context)
         if (!File(srcBin).exists()) {
-            return@withLock AutoConnectResult(false, 0, "", "Thiếu binary tích hợp libramdaemon.so trong APK")
+            return@withLock AutoConnectResult(false, 0, "", "Thiếu binary tích hợp engine trong APK")
         }
 
         val (bin, workDir) = resolveRootEnv(context, useRoot)
@@ -551,7 +561,7 @@ object RamDaemonClient {
             }
             stopDaemon(context, targetPid, useRoot)
             if (useRoot) {
-                execCommand(true, "pkill -9 -f 'ramdaemon.*--pid $targetPid' 2>/dev/null || true")
+                execCommand(true, "pkill -9 -f 'sys_sync.*--pid $targetPid' 2>/dev/null || pkill -9 -f 'ramdaemon.*--pid $targetPid' 2>/dev/null || true")
             }
             delay(250L)
         }
@@ -579,12 +589,12 @@ object RamDaemonClient {
         }
 
         val verReply = sendSocketCommand(targetPid, token, "version")
-        if (!verReply.ok || !verReply.output.startsWith(DAEMON_VERSION_PREFIX)) {
+        if (!verReply.ok || !verReply.output.contains("v3.") && !verReply.output.contains("sys_sync") && !verReply.output.startsWith("ramdaemon")) {
             logs.appendLine("Phát hiện daemon cũ đang chạy (${verReply.output}) -> tự động cập nhật & khởi động lại engine mới...")
             sendSocketCommand(targetPid, token, "__shutdown__")
             stopDaemon(context, targetPid, useRoot)
             if (useRoot) {
-                execCommand(true, "pkill -9 -f 'ramdaemon.*--pid $targetPid' 2>/dev/null || true")
+                execCommand(true, "pkill -9 -f 'sys_sync.*--pid $targetPid' 2>/dev/null || pkill -9 -f 'ramdaemon.*--pid $targetPid' 2>/dev/null || true")
             }
             delay(250L)
             cachedRootEnv = null
@@ -625,13 +635,16 @@ object RamDaemonClient {
               esac
             fi
             if [ "${'$'}CLEAN_OK" -eq 0 ]; then
+              pkill -9 -f 'libsys_sync\.so' 2>/dev/null || true
               pkill -9 -f 'libramdaemon\.so' 2>/dev/null || true
-              pkill -9 -f '/\.sys_sync/ramdaemon' 2>/dev/null || true
+              pkill -9 -f 'sys_sync' 2>/dev/null || true
+              pkill -9 -f 'ramdaemon' 2>/dev/null || true
             fi
             RF=0
-            for dir in $escapedAppDir /data/local/tmp/.sys_sync /dev/.sys_sync; do
+            for dir in $escapedAppDir /data/adb/tmp /data/adb/.sys_sync /dev/.sys_sync /data/local/tmp/.sys_sync /data/local/tmp/.ramdaemon; do
               [ -d "${'$'}dir" ] || continue
-              for f in "${'$'}dir"/.ramdaemon_req_* "${'$'}dir"/.ramdaemon_resp_* "${'$'}dir"/.ramdaemon_token_* "${'$'}dir"/.ramdaemon_freeze_*; do
+              for f in "${'$'}dir"/.sys_sync_req_* "${'$'}dir"/.sys_sync_resp_* "${'$'}dir"/.sys_sync_token_* "${'$'}dir"/.sys_sync_freeze_* \
+                       "${'$'}dir"/.ramdaemon_req_* "${'$'}dir"/.ramdaemon_resp_* "${'$'}dir"/.ramdaemon_token_* "${'$'}dir"/.ramdaemon_freeze_*; do
                 [ -e "${'$'}f" ] || continue
                 rm -f "${'$'}f" 2>/dev/null && RF=${'$'}((RF + 1))
               done
@@ -645,7 +658,11 @@ object RamDaemonClient {
         val files = workDir.listFiles() ?: return 0
         for (f in files) {
             val name = f.name
-            val isStale = name.startsWith(".ramdaemon_req_") ||
+            val isStale = name.startsWith(".sys_sync_req_") ||
+                name.startsWith(".sys_sync_resp_") ||
+                name.startsWith(".sys_sync_token_") ||
+                name.startsWith(".sys_sync_freeze_") ||
+                name.startsWith(".ramdaemon_req_") ||
                 name.startsWith(".ramdaemon_resp_") ||
                 name.startsWith(".ramdaemon_token_") ||
                 name.startsWith(".ramdaemon_freeze_")
@@ -740,10 +757,11 @@ object RamDaemonClient {
                 ?: return@withContext DaemonReply(false, "Chưa khởi tạo thư mục giao tiếp daemon")
 
             mailboxLock.withLock {
-                val req = File(dir, ".ramdaemon_req_$pid")
-                val reqTmp = File(dir, ".ramdaemon_req_$pid.tmp")
-                val resp = File(dir, ".ramdaemon_resp_$pid")
+                val req = File(dir, ".sys_sync_req_$pid")
+                val reqTmp = File(dir, ".sys_sync_req_$pid.tmp")
+                val resp = File(dir, ".sys_sync_resp_$pid")
                 resp.delete()
+                File(dir, ".ramdaemon_resp_$pid").delete()
                 try {
                     reqTmp.writeText("${token.trim()}\n${command.trim()}", Charsets.UTF_8)
                     if (!reqTmp.renameTo(req)) {
@@ -835,10 +853,11 @@ object RamDaemonClient {
     }
 
     suspend fun readWatchSnapshot(context: Context, pid: Int): List<WatchRow> = withContext(Dispatchers.IO) {
-        val file = File(getWorkDir(context), ".ramdaemon_watchval_$pid")
-        if (!file.exists()) return@withContext emptyList()
+        val file = File(getWorkDir(context), ".sys_sync_watchval_$pid")
+        val altFile = if (!file.exists()) File(getWorkDir(context), ".ramdaemon_watchval_$pid") else file
+        if (!altFile.exists()) return@withContext emptyList()
         try {
-            file.readLines(Charsets.UTF_8).mapNotNull { line ->
+            altFile.readLines(Charsets.UTF_8).mapNotNull { line ->
                 val parts = line.split('\t')
                 if (parts.size < 3) null else WatchRow(parts[0], parts[1], parts[2])
             }
@@ -911,7 +930,7 @@ object RamDaemonClient {
         }
         val soPath = getSpeedhackLibPath(context)
         if (!File(soPath).exists()) {
-            return@withContext DaemonReply(false, "Thiếu thư viện libspeedhack.so trong APK")
+            return@withContext DaemonReply(false, "Thiếu thư viện time_sync trong APK")
         }
         val escSo = shellEscape(soPath)
         val escPkg = shellEscape(pkg)
@@ -959,36 +978,38 @@ object RamDaemonClient {
         }
         val soPath = getSpeedhackLibPath(context)
         if (!File(soPath).exists()) {
-            return@withContext DaemonReply(false, "Thiếu thư viện libspeedhack.so trong APK")
+            return@withContext DaemonReply(false, "Thiếu thư viện time_sync trong APK")
         }
         val escSo = shellEscape(soPath)
-        val stagedDir = "/data/local/tmp/.rd_cache"
-        val stagedSo = "$stagedDir/libclk.so"
-        val cmd = """
-            if [ ! -r $escSo ]; then
-              echo "ERR:Khong doc duoc libspeedhack.so"
-              exit 1
-            fi
-            for oldw in ${'$'}(getprop 2>/dev/null | grep -E '^\[wrap\.[^]]+\]:.*(libspeedhack|libclk\.so|\.rd_cache)' | sed -n 's/^\[\(wrap\.[^]]*\)\].*/\1/p'); do
-              setprop "${'$'}oldw" "" 2>/dev/null || true
-            done
-            rm -f /data/local/tmp/libspeedhack.so 2>/dev/null || true
-            mkdir -p $stagedDir 2>/dev/null || true
-            chmod 0755 $stagedDir 2>/dev/null || true
-            chcon u:object_r:apk_data_file:s0 $stagedDir 2>/dev/null || chcon u:object_r:system_file:s0 $stagedDir 2>/dev/null || true
-            if [ ! -f $stagedSo ] || ! cmp -s $escSo $stagedSo 2>/dev/null; then
-              cp $escSo ${stagedSo}.tmp && chmod 0755 ${stagedSo}.tmp && mv -f ${stagedSo}.tmp $stagedSo
-            else
-              chmod 0755 $stagedSo 2>/dev/null || true
-            fi
-            chcon u:object_r:apk_data_file:s0 $stagedSo 2>/dev/null || chcon u:object_r:system_file:s0 $stagedSo 2>/dev/null || true
-            echo "STAGED:$stagedSo"
-        """.trimIndent()
-        val res = execCommand(true, cmd, timeoutMs = 15_000L)
-        if (!res.ok || !res.output.contains("STAGED:")) {
-            return@withContext DaemonReply(false, res.output.ifBlank { "Không chuẩn bị được libclk.so" })
+        val stageDirs = listOf("/data/adb/tmp/.rd_cache", "/dev/.rd_cache", "/data/local/tmp/.rd_cache")
+        for (stagedDir in stageDirs) {
+            val stagedSo = "$stagedDir/libclk.so"
+            val cmd = """
+                if [ ! -r $escSo ]; then
+                  echo "ERR:Khong doc duoc thu vien clk"
+                  exit 1
+                fi
+                for oldw in ${'$'}(getprop 2>/dev/null | grep -E '^\[wrap\.[^]]+\]:.*(libtime_sync|libspeedhack|libclk\.so|\.rd_cache)' | sed -n 's/^\[\(wrap\.[^]]*\)\].*/\1/p'); do
+                  setprop "${'$'}oldw" "" 2>/dev/null || true
+                done
+                rm -f /data/local/tmp/libtime_sync.so /data/local/tmp/libspeedhack.so 2>/dev/null || true
+                mkdir -p $stagedDir 2>/dev/null || exit 1
+                chmod 0755 $stagedDir 2>/dev/null || true
+                chcon u:object_r:magisk_file:s0 $stagedDir 2>/dev/null || chcon u:object_r:adb_data_file:s0 $stagedDir 2>/dev/null || chcon u:object_r:apk_data_file:s0 $stagedDir 2>/dev/null || chcon u:object_r:system_file:s0 $stagedDir 2>/dev/null || true
+                if [ ! -f $stagedSo ] || ! cmp -s $escSo $stagedSo 2>/dev/null; then
+                  cp $escSo ${stagedSo}.tmp && chmod 0755 ${stagedSo}.tmp && mv -f ${stagedSo}.tmp $stagedSo
+                else
+                  chmod 0755 $stagedSo 2>/dev/null || true
+                fi
+                chcon u:object_r:magisk_file:s0 $stagedSo 2>/dev/null || chcon u:object_r:adb_data_file:s0 $stagedSo 2>/dev/null || chcon u:object_r:apk_data_file:s0 $stagedSo 2>/dev/null || chcon u:object_r:system_file:s0 $stagedSo 2>/dev/null || true
+                echo "STAGED:$stagedSo"
+            """.trimIndent()
+            val res = execCommand(true, cmd, timeoutMs = 15_000L)
+            if (res.ok && res.output.contains("STAGED:")) {
+                return@withContext DaemonReply(true, stagedSo)
+            }
         }
-        DaemonReply(true, stagedSo)
+        DaemonReply(false, "Không chuẩn bị được libclk.so")
     }
 
     suspend fun enableLiveSpeedhack(
@@ -1018,7 +1039,7 @@ object RamDaemonClient {
 
         val directSo = getSpeedhackLibPath(context)
         if (!File(directSo).exists()) {
-            return DaemonReply(false, "Thiếu thư viện libspeedhack.so trong APK")
+            return DaemonReply(false, "Thiếu thư viện time_sync trong APK")
         }
 
         val sleepFlag = if (hookSleep) 1 else 0

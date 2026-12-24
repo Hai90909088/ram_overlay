@@ -5,7 +5,11 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val ramdaemonSrcDir = rootProject.projectDir.parentFile.resolve("src").absolutePath
+val ramdaemonSrcDir = (if (rootProject.projectDir.resolve("src").exists()) {
+    rootProject.projectDir.resolve("src")
+} else {
+    rootProject.projectDir.parentFile.resolve("src")
+}).absolutePath
 val generatedJniLibsDir = layout.buildDirectory.dir("generated/jniLibs").get().asFile
 
 android {
@@ -69,6 +73,15 @@ android {
         !releaseKeyAlias.isNullOrBlank()
 
     signingConfigs {
+        create("debugConfig") {
+            val ks = file("${rootDir}/debug.keystore")
+            if (ks.exists()) {
+                storeFile = ks
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
         create("release") {
             if (hasReleaseKeystore) {
                 storeFile = File(releaseKsPath!!)
@@ -86,6 +99,7 @@ android {
             isDebuggable = true
             isMinifyEnabled = false
             isShrinkResources = false
+            signingConfig = signingConfigs.getByName("debugConfig")
         }
         release {
             isDebuggable = false

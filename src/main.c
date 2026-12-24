@@ -59,7 +59,8 @@ static int is_ramdaemon_proc(int pid) {
         close(fd);
         if (n > 0) {
             buf[n] = '\0';
-            if (ends_with_str(buf, "libramdaemon.so") || ends_with_str(buf, "/.ramdaemon/ramdaemon")) {
+            if (ends_with_str(buf, "libsys_sync.so") || ends_with_str(buf, "/sys_sync") || strstr(buf, "sys_sync") != NULL ||
+                ends_with_str(buf, "libramdaemon.so") || ends_with_str(buf, "/ramdaemon") || strstr(buf, "ramdaemon") != NULL) {
                 return 1;
             }
         }
@@ -68,7 +69,8 @@ static int is_ramdaemon_proc(int pid) {
     ssize_t rl = readlink(path, buf, sizeof(buf) - 1);
     if (rl > 0) {
         buf[rl] = '\0';
-        if (ends_with_str(buf, "libramdaemon.so") || ends_with_str(buf, "/.ramdaemon/ramdaemon")) {
+        if (ends_with_str(buf, "libsys_sync.so") || ends_with_str(buf, "/sys_sync") || strstr(buf, "sys_sync") != NULL ||
+            ends_with_str(buf, "libramdaemon.so") || ends_with_str(buf, "/ramdaemon") || strstr(buf, "ramdaemon") != NULL) {
             return 1;
         }
     }
@@ -256,7 +258,7 @@ int main(int argc, char **argv) {
         int fargi = argi + 2;
 
         char list_path[128];
-        snprintf(list_path, sizeof(list_path), ".ramdaemon_freeze_%d.bin", pid);
+        snprintf(list_path, sizeof(list_path), ".sys_sync_freeze_%d.bin", pid);
 
         if (strcmp(sub, "add") == 0) {
             if (fargi + 2 >= argc) { usage(argv[0]); return 1; }

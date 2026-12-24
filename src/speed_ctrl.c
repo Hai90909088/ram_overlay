@@ -66,7 +66,7 @@ static uint64_t find_speed_ctrl_addr(int pid, uint64_t cached) {
     for (size_t i = 0; i < map.count && !found; i++) {
         const MemRegion *r = &map.regions[i];
         if (!strchr(r->perms, 'r') || !strchr(r->perms, 'w')) continue;
-        if (!strstr(r->pathname, "libspeedhack") && !strstr(r->pathname, "libclk.so")) continue;
+        if (!strstr(r->pathname, "libtime_sync") && !strstr(r->pathname, "libclk.so") && !strstr(r->pathname, "libspeedhack")) continue;
 
         uint64_t len = (uint64_t)(r->end - r->start);
         if (len < sizeof(SpeedControl) || len > 4ULL * 1024 * 1024) continue;
@@ -258,6 +258,7 @@ void speed_ctrl_unbind_addr(SpeedState *st) {
 
 static uint64_t resolve_target_export(int pid, const char *sym) {
     uint64_t addr = 0;
+    if (ptrace_resolve_export(pid, "libtime_sync", sym, &addr) == 0 && addr) return addr;
     if (ptrace_resolve_export(pid, "libclk.so", sym, &addr) == 0 && addr) return addr;
     if (ptrace_resolve_export(pid, "libspeedhack", sym, &addr) == 0 && addr) return addr;
     return 0;
@@ -320,6 +321,9 @@ int speed_ctrl_live_enable(int pid, SpeedState *st, const char *so_path, int hoo
     if (sc.hooked_syms == 0) {
         char init_err[256];
         int init_rc = ptrace_call_loaded_sym(pid, so_base, "ramdaemon_speed_init", init_err, sizeof(init_err));
+        if (init_rc != 0) {
+            init_rc = ptrace_call_loaded_sym(pid, "libtime_sync", "ramdaemon_speed_init", init_err, sizeof(init_err));
+        }
         if (init_rc != 0) {
             init_rc = ptrace_call_loaded_sym(pid, "libclk.so", "ramdaemon_speed_init", init_err, sizeof(init_err));
         }

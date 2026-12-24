@@ -754,7 +754,7 @@ static void collect_caller_candidates(int pid, const MemMap *map, uint64_t out_c
         const MemRegion *r = &map->regions[i];
         if (!strchr(r->perms, 'r') || !strchr(r->perms, 'x')) continue;
         if (!r->pathname[0]) continue;
-        if (strstr(r->pathname, "libclk.so") || strstr(r->pathname, "libspeedhack")) continue;
+        if (strstr(r->pathname, "libclk.so") || strstr(r->pathname, "libtime_sync") || strstr(r->pathname, "libspeedhack")) continue;
 
         size_t plen = strlen(r->pathname);
         int is_so = (plen >= 3 && strcmp(r->pathname + plen - 3, ".so") == 0) ||

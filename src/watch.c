@@ -29,15 +29,15 @@ typedef struct {
 } WatchSlot;
 
 static void list_path(int pid, char *out, size_t sz) {
-    snprintf(out, sz, ".ramdaemon_watch_%d.list", pid);
+    snprintf(out, sz, ".sys_sync_watch_%d.list", pid);
 }
 
 static void pid_path(int pid, char *out, size_t sz) {
-    snprintf(out, sz, ".ramdaemon_watch_%d.pid", pid);
+    snprintf(out, sz, ".sys_sync_watch_%d.pid", pid);
 }
 
 static void out_path(int pid, char *out, size_t sz) {
-    snprintf(out, sz, ".ramdaemon_watchval_%d", pid);
+    snprintf(out, sz, ".sys_sync_watchval_%d", pid);
 }
 
 static int read_file(const char *path, char *buf, size_t sz) {

@@ -1,0 +1,4 @@
+/app/applet/android-app/app/.cxx/Debug/62515p6d/arm64-v8a/CMakeFiles/ramdaemon_exe.dir
+/app/applet/android-app/app/.cxx/Debug/62515p6d/arm64-v8a/CMakeFiles/speedhack.dir
+/app/applet/android-app/app/.cxx/Debug/62515p6d/arm64-v8a/CMakeFiles/edit_cache.dir
+/app/applet/android-app/app/.cxx/Debug/62515p6d/arm64-v8a/CMakeFiles/rebuild_cache.dir

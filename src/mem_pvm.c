@@ -8,57 +8,6 @@
 #include <sys/uio.h>
 #include <unistd.h>
 
-#define RAMDAEMON_KPM_MAGIC 0x52444B50UL
-#define RD_OP_PING  0U
-#define RD_OP_READ  1U
-#define RD_OP_WRITE 2U
-#define RD_KPM_MAX_CHUNK (128U * 1024U)
-
-static int g_kpm_state = -1; /* -1: chua probe, 0: khong co, 1: san sang */
-
-int mem_kpm_available(void) {
-    int st = __atomic_load_n(&g_kpm_state, __ATOMIC_RELAXED);
-    if (st != -1) return st;
-
-    const char *disable = getenv("RAMDAEMON_NO_KPM");
-    if (disable && disable[0] == '1') {
-        __atomic_store_n(&g_kpm_state, 0, __ATOMIC_RELAXED);
-        return 0;
-    }
-
-    long r = syscall(__NR_prctl, (unsigned long)RAMDAEMON_KPM_MAGIC,
-                     (unsigned long)RD_OP_PING << 32, 0UL, 0UL, 0UL);
-    st = (r == (long)RAMDAEMON_KPM_MAGIC) ? 1 : 0;
-    __atomic_store_n(&g_kpm_state, st, __ATOMIC_RELAXED);
-    return st;
-}
-
-static ssize_t kpm_rw_chunks(pid_t pid, uint64_t addr, void *buf, size_t len, int is_write) {
-    size_t done = 0;
-    uint32_t op = is_write ? RD_OP_WRITE : RD_OP_READ;
-    uint64_t cmd_pid = ((uint64_t)op << 32) | (uint32_t)pid;
-
-    while (done < len) {
-        size_t chunk = len - done;
-        if (chunk > RD_KPM_MAX_CHUNK) chunk = RD_KPM_MAX_CHUNK;
-
-        long n = syscall(__NR_prctl,
-                         (unsigned long)RAMDAEMON_KPM_MAGIC,
-                         (unsigned long)cmd_pid,
-                         (unsigned long)(addr + done),
-                         (unsigned long)((uintptr_t)((char *)buf + done)),
-                         (unsigned long)chunk);
-        if (n < 0) {
-            if (errno == EINTR) continue;
-            return done > 0 ? (ssize_t)done : -1;
-        }
-        if (n == 0) break;
-        done += (size_t)n;
-        if ((size_t)n < chunk) break;
-    }
-    return (ssize_t)done;
-}
-
 // An toan duoi typical Linux IOV_MAX (1024) -- gioi han "duoi" nay de neu
 // 1 dia chi giua batch bi loi, phan "mat" toi da chi 256 candidate thay
 // vi ca ngan.
@@ -68,23 +17,13 @@ static ssize_t kpm_rw_chunks(pid_t pid, uint64_t addr, void *buf, size_t len, in
 ssize_t mem_read_pvm(pid_t pid, uint64_t addr, void *buf, size_t len) {
     struct iovec local = { buf, len };
     struct iovec remote = { (void *)(uintptr_t)addr, len };
-    ssize_t r = process_vm_readv(pid, &local, 1, &remote, 1, 0);
-    if (r > 0) return r;
-    if (mem_kpm_available()) {
-        return kpm_rw_chunks(pid, addr, buf, len, 0);
-    }
-    return r;
+    return process_vm_readv(pid, &local, 1, &remote, 1, 0);
 }
 
 ssize_t mem_write_pvm(pid_t pid, uint64_t addr, const void *buf, size_t len) {
     struct iovec local = { (void *)(uintptr_t)buf, len };
     struct iovec remote = { (void *)(uintptr_t)addr, len };
-    ssize_t r = process_vm_writev(pid, &local, 1, &remote, 1, 0);
-    if (r > 0) return r;
-    if (mem_kpm_available()) {
-        return kpm_rw_chunks(pid, addr, (void *)buf, len, 1);
-    }
-    return r;
+    return process_vm_writev(pid, &local, 1, &remote, 1, 0);
 }
 
 static inline int same_4k_page(uint64_t addr, size_t len, uint64_t page_base) {
@@ -155,14 +94,8 @@ int mem_batch_read(pid_t pid, int fallback_fd,
                 continue;
             }
 
-            // Chi fallback sang KPM / /proc/pid/mem neu syscall process_vm_readv khong kha dung
-            if (mem_kpm_available()) {
-                for (; pos < batch; pos++) {
-                    ssize_t r = kpm_rw_chunks(pid, addrs[done + pos],
-                                             out + (done + pos) * len_each, len_each, 0);
-                    ok[done + pos] = (r == (ssize_t)len_each);
-                }
-            } else if (fallback_fd >= 0) {
+            // Fallback sang /proc/pid/mem neu process_vm_readv khong kha dung
+            if (fallback_fd >= 0) {
                 for (; pos < batch; pos++) {
                     ssize_t r = mem_read(fallback_fd, addrs[done + pos],
                                          out + (done + pos) * len_each, len_each);
@@ -233,14 +166,7 @@ int mem_batch_read_mixed(pid_t pid, int fallback_fd,
                 continue;
             }
 
-            if (mem_kpm_available()) {
-                for (; pos < batch; pos++) {
-                    size_t l = lens[done + pos];
-                    ssize_t r = kpm_rw_chunks(pid, addrs[done + pos],
-                                             out16 + (done + pos) * 16, l, 0);
-                    ok[done + pos] = (r == (ssize_t)l);
-                }
-            } else if (fallback_fd >= 0) {
+            if (fallback_fd >= 0) {
                 for (; pos < batch; pos++) {
                     size_t l = lens[done + pos];
                     ssize_t r = mem_read(fallback_fd, addrs[done + pos],

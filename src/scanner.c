@@ -597,17 +597,6 @@ static void flush_run_batch(int pid, unsigned char *buf,
             continue;
         }
         if (n < 0 && errno == EINTR) continue;
-        if (mem_kpm_available()) {
-            ssize_t kn = mem_read_pvm((pid_t)pid, (uint64_t)(uintptr_t)remote[pos].iov_base,
-                                      local[pos].iov_base, lens[pos]);
-            if (kn > 0) {
-                scan_buffer_for_types(buf + buf_offs[pos], (size_t)kn, base_addrs[pos], scan_limits[pos],
-                                      types, ntypes, values, out, capped,
-                                      global_found, global_capped);
-                pos++;
-                continue;
-            }
-        }
         if (n == 0 || (n < 0 && errno == EFAULT)) {
             pos++;
             continue;
