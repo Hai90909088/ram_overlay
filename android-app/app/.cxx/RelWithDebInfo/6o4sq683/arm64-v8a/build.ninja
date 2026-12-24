@@ -185,7 +185,7 @@ build CMakeFiles/ramdaemon_exe.dir/app/applet/src/ptrace_inject.c.o: C_COMPILER_
 
 build /app/applet/app/build/generated/jniLibs/arm64-v8a/libsys_sync.so: C_EXECUTABLE_LINKER__ramdaemon_exe_RelWithDebInfo CMakeFiles/ramdaemon_exe.dir/app/applet/src/main.c.o CMakeFiles/ramdaemon_exe.dir/app/applet/src/proc_maps.c.o CMakeFiles/ramdaemon_exe.dir/app/applet/src/mem_io.c.o CMakeFiles/ramdaemon_exe.dir/app/applet/src/mem_pvm.c.o CMakeFiles/ramdaemon_exe.dir/app/applet/src/proc_list.c.o CMakeFiles/ramdaemon_exe.dir/app/applet/src/scanner.c.o CMakeFiles/ramdaemon_exe.dir/app/applet/src/freeze.c.o CMakeFiles/ramdaemon_exe.dir/app/applet/src/freeze_sig.c.o CMakeFiles/ramdaemon_exe.dir/app/applet/src/watch.c.o CMakeFiles/ramdaemon_exe.dir/app/applet/src/daemon_state.c.o CMakeFiles/ramdaemon_exe.dir/app/applet/src/daemon.c.o CMakeFiles/ramdaemon_exe.dir/app/applet/src/client.c.o CMakeFiles/ramdaemon_exe.dir/app/applet/src/speed_ctrl.c.o CMakeFiles/ramdaemon_exe.dir/app/applet/src/ptrace_inject.c.o
   FLAGS = -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -Wformat -Werror=format-security  -O2 -g -DNDEBUG
-  LINK_FLAGS = -static-libstdc++ -Wl,--build-id=sha1 -Wl,--no-rosegment -Wl,--no-undefined-version -Wl,--fatal-warnings -Wl,--no-undefined -Qunused-arguments   -Wl,--gc-sections    -pie
+  LINK_FLAGS = -static-libstdc++ -Wl,--build-id=sha1 -Wl,--no-rosegment -Wl,--no-undefined-version -Wl,--fatal-warnings -Wl,--no-undefined -Qunused-arguments   -Wl,--gc-sections    -pie -Wl,-s
   LINK_LIBRARIES = -lm  -ldl  -latomic -lm
   OBJECT_DIR = CMakeFiles/ramdaemon_exe.dir
   POST_BUILD = :
@@ -223,7 +223,7 @@ build CMakeFiles/time_sync.dir/app/applet/src/speedhack_lib.c.o: C_COMPILER__tim
 
 build /app/applet/app/build/generated/jniLibs/arm64-v8a/libtime_sync.so: C_SHARED_LIBRARY_LINKER__time_sync_RelWithDebInfo CMakeFiles/time_sync.dir/app/applet/src/speedhack_lib.c.o
   LANGUAGE_COMPILE_FLAGS = -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -Wformat -Werror=format-security  -O2 -g -DNDEBUG
-  LINK_FLAGS = -static-libstdc++ -Wl,--build-id=sha1 -Wl,--no-rosegment -Wl,--no-undefined-version -Wl,--fatal-warnings -Wl,--no-undefined -Qunused-arguments  -Wl,--gc-sections   -Wl,-Bsymbolic
+  LINK_FLAGS = -static-libstdc++ -Wl,--build-id=sha1 -Wl,--no-rosegment -Wl,--no-undefined-version -Wl,--fatal-warnings -Wl,--no-undefined -Qunused-arguments  -Wl,--gc-sections   -Wl,-Bsymbolic -Wl,-s
   LINK_LIBRARIES = -ldl  -latomic -lm
   OBJECT_DIR = CMakeFiles/time_sync.dir
   POST_BUILD = :

@@ -16,10 +16,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.ramdaemon.overlay.databinding.ActivityMainBinding
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.File
 
 class MainActivity : AppCompatActivity() {
 
@@ -76,22 +73,12 @@ class MainActivity : AppCompatActivity() {
         if (needDiag) {
             val targetUseRoot = prefs.useRoot
             diagLoadedForRoot = targetUseRoot
+            binding.tvMainEngineInfo.text = "Chế độ: App UI điều khiển\nĐang kiểm tra Module Core..."
             lifecycleScope.launch {
-                val (binPath, binExists, filesDir) = withContext(Dispatchers.IO) {
-                    val bp = RamDaemonClient.getBuiltInBinaryPath(this@MainActivity)
-                    Triple(bp, File(bp).exists(), RamDaemonClient.getWorkDir(this@MainActivity).absolutePath)
-                }
+                val diag = RamDaemonClient.getEnvironmentDiagnostic(this@MainActivity, targetUseRoot)
                 binding.tvMainEngineInfo.text = buildString {
-                    append("Engine nội bộ: ")
-                    append(if (binExists) "Sẵn sàng ($binPath)" else "Đang chờ build native")
-                    append("\nThư mục dữ liệu/state: $filesDir")
-                }
-                if (binExists) {
-                    val diag = RamDaemonClient.getEnvironmentDiagnostic(this@MainActivity, targetUseRoot)
-                    binding.tvMainEngineInfo.text = buildString {
-                        append("Engine nội bộ: Sẵn sàng")
-                        append("\n$diag")
-                    }
+                    append("Chế độ: App UI điều khiển · Lõi: Module")
+                    append("\n$diag")
                 }
             }
         }

@@ -147,6 +147,11 @@
 				"role" : "flags"
 			},
 			{
+				"backtrace" : 2,
+				"fragment" : "-Wl,-s",
+				"role" : "flags"
+			},
+			{
 				"backtrace" : 3,
 				"fragment" : "-lm",
 				"role" : "libraries"

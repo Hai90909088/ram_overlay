@@ -45,15 +45,14 @@ android {
         }
     }
 
-    sourceSets {
-        getByName("main") {
-            jniLibs.srcDirs(generatedJniLibsDir)
-        }
-    }
-
     packaging {
         jniLibs {
-            useLegacyPackaging = true
+            excludes += setOf(
+                "**/libsys_sync.so",
+                "**/libtime_sync.so",
+                "**/libramdaemon.so",
+                "**/libspeedhack.so"
+            )
         }
     }
 
@@ -136,16 +135,9 @@ android {
     }
 }
 
-tasks.configureEach {
-    if (name == "mergeDebugJniLibFolders") {
-        dependsOn("externalNativeBuildDebug")
-    }
-    if (name == "mergeReleaseJniLibFolders") {
-        dependsOn("externalNativeBuildRelease")
-    }
-}
-
 tasks.register<Zip>("packageModuleZip") {
+    dependsOn("externalNativeBuildRelease")
+
     val modDir = if (rootProject.projectDir.resolve("module").exists()) {
         rootProject.projectDir.resolve("module")
     } else {
@@ -163,12 +155,12 @@ tasks.register<Zip>("packageModuleZip") {
     from(modDir) {
         exclude("system/bin/**", "system/lib64/**")
     }
-    from(layout.buildDirectory.dir("intermediates/stripped_native_libs/release/stripReleaseDebugSymbols/out/lib/arm64-v8a")) {
+    from(generatedJniLibsDir.resolve("arm64-v8a")) {
         include("libsys_sync.so")
         into("system/bin")
         rename { "sys_sync" }
     }
-    from(layout.buildDirectory.dir("intermediates/stripped_native_libs/release/stripReleaseDebugSymbols/out/lib/arm64-v8a")) {
+    from(generatedJniLibsDir.resolve("arm64-v8a")) {
         include("libtime_sync.so")
         into("system/lib64")
     }

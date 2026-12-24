@@ -43,7 +43,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Chạy trực tiếp trong App · Tìm App &amp; Tự động lấy PID"
+                    android:text="UI Điều Khiển · Lõi xử lý chạy qua Module APatch/KernelSU"
                     android:textColor="@color/rd_text_secondary"
                     android:textSize="12.5sp" />
             </LinearLayout>
@@ -169,7 +169,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="3. Chọn App / Package Name &amp; Engine nội bộ"
+                android:text="3. Chọn App / Package Name &amp; Module Core"
                 android:textColor="@color/rd_accent_cyan"
                 android:textSize="14sp"
                 android:textStyle="bold" />

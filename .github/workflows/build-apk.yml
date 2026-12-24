@@ -179,14 +179,18 @@ jobs:
           fi
 
           # Package APatch / KernelSU / Magisk module zip
-          mkdir -p module/system/bin module/system/lib64
-          NATIVE_DIR="$(find android-app/app/build/intermediates/stripped_native_libs -type d -name "arm64-v8a" 2>/dev/null | head -n 1 || true)"
-          if [ -n "$NATIVE_DIR" ]; then
-            [ -f "$NATIVE_DIR/libsys_sync.so" ] && cp -f "$NATIVE_DIR/libsys_sync.so" module/system/bin/sys_sync
-            [ -f "$NATIVE_DIR/libtime_sync.so" ] && cp -f "$NATIVE_DIR/libtime_sync.so" module/system/lib64/libtime_sync.so
+          if [ -f android-app/app/build/outputs/module/sys_sync_module_apatch.zip ]; then
+            cp -f android-app/app/build/outputs/module/sys_sync_module_apatch.zip /tmp/release-out/sys_sync_module_apatch.zip
+          else
+            mkdir -p module/system/bin module/system/lib64
+            NATIVE_DIR="$(find android-app/app/build/generated/jniLibs android-app/app/build/intermediates/stripped_native_libs -type d -name "arm64-v8a" 2>/dev/null | head -n 1 || true)"
+            if [ -n "$NATIVE_DIR" ]; then
+              [ -f "$NATIVE_DIR/libsys_sync.so" ] && cp -f "$NATIVE_DIR/libsys_sync.so" module/system/bin/sys_sync
+              [ -f "$NATIVE_DIR/libtime_sync.so" ] && cp -f "$NATIVE_DIR/libtime_sync.so" module/system/lib64/libtime_sync.so
+            fi
+            chmod 0755 module/system/bin/sys_sync module/customize.sh module/service.sh 2>/dev/null || true
+            (cd module && zip -r -9 /tmp/release-out/sys_sync_module_apatch.zip ./*)
           fi
-          chmod 0755 module/system/bin/sys_sync module/customize.sh module/service.sh 2>/dev/null || true
-          (cd module && zip -r -9 /tmp/release-out/sys_sync_module_apatch.zip ./*)
 
           APKSIGNER="$(find "${{ steps.sdk_env.outputs.sdk_root }}/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -n 1 || true)"
           for apk in /tmp/release-out/*.apk; do

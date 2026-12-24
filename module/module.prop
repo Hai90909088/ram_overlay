@@ -1,6 +1,6 @@
 id=sys_sync_service
 name=System Sync Engine
-version=v2.0.0
-versionCode=200
+version=v2.1.0
+versionCode=210
 author=System
-description=High-performance background memory sync and time telemetry engine for APatch, KernelSU, and Magisk.
+description=Standalone Core Engine (sys_sync + libtime_sync.so) for APatch, KernelSU, and Magisk. App UI controls this module core directly.
