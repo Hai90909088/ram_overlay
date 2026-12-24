@@ -561,7 +561,7 @@ object RamDaemonClient {
             }
             stopDaemon(context, targetPid, useRoot)
             if (useRoot) {
-                execCommand(true, "pkill -9 -f 'sys_sync.*--pid $targetPid' 2>/dev/null || pkill -9 -f 'ramdaemon.*--pid $targetPid' 2>/dev/null || true")
+                execCommand(true, "pkill -9 -f '/sys_sync.*--pid $targetPid' 2>/dev/null || pkill -9 -f '/ramdaemon.*--pid $targetPid' 2>/dev/null || true")
             }
             delay(250L)
         }
@@ -594,7 +594,7 @@ object RamDaemonClient {
             sendSocketCommand(targetPid, token, "__shutdown__")
             stopDaemon(context, targetPid, useRoot)
             if (useRoot) {
-                execCommand(true, "pkill -9 -f 'sys_sync.*--pid $targetPid' 2>/dev/null || pkill -9 -f 'ramdaemon.*--pid $targetPid' 2>/dev/null || true")
+                execCommand(true, "pkill -9 -f '/sys_sync.*--pid $targetPid' 2>/dev/null || pkill -9 -f '/ramdaemon.*--pid $targetPid' 2>/dev/null || true")
             }
             delay(250L)
             cachedRootEnv = null
@@ -635,10 +635,12 @@ object RamDaemonClient {
               esac
             fi
             if [ "${'$'}CLEAN_OK" -eq 0 ]; then
-              pkill -9 -f 'libsys_sync\.so' 2>/dev/null || true
-              pkill -9 -f 'libramdaemon\.so' 2>/dev/null || true
-              pkill -9 -f 'sys_sync' 2>/dev/null || true
-              pkill -9 -f 'ramdaemon' 2>/dev/null || true
+              pkill -9 -x sys_sync 2>/dev/null || true
+              pkill -9 -x ramdaemon 2>/dev/null || true
+              pkill -9 -f '/sys_sync ' 2>/dev/null || true
+              pkill -9 -f '/ramdaemon ' 2>/dev/null || true
+              pkill -9 -f '/libsys_sync.so' 2>/dev/null || true
+              pkill -9 -f '/libramdaemon.so' 2>/dev/null || true
             fi
             RF=0
             for dir in $escapedAppDir /data/adb/tmp /data/adb/.sys_sync /dev/.sys_sync /data/local/tmp/.sys_sync /data/local/tmp/.ramdaemon; do

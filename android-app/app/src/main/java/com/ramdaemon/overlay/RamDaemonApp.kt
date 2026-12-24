@@ -28,7 +28,10 @@ class RamDaemonApp : Application() {
             prefs.pid = 0
         }
         appScope.launch {
-            RamDaemonClient.cleanupStaleDaemonsOnLaunch(this@RamDaemonApp, prefs.useRoot)
+            try {
+                RamDaemonClient.cleanupStaleDaemonsOnLaunch(this@RamDaemonApp, prefs.useRoot)
+            } catch (_: Throwable) {
+            }
         }
     }
 }

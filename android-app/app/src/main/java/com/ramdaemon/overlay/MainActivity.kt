@@ -45,13 +45,16 @@ class MainActivity : AppCompatActivity() {
 
         prefs = AppPrefs(this)
         lifecycleScope.launch {
-            val report = RamDaemonClient.cleanupStaleDaemonsOnLaunch(this@MainActivity, prefs.useRoot)
-            if (report.killedProcesses > 0 || report.removedFiles > 0) {
-                val cur = binding.tvPingResult.text?.toString().orEmpty()
-                if (cur.isBlank() || cur.startsWith("Trạng thái: Sẵn sàng")) {
-                    binding.tvPingResult.text =
-                        "Đã tự dọn ${report.killedProcesses} daemon cũ & ${report.removedFiles} file bị kẹt."
+            try {
+                val report = RamDaemonClient.cleanupStaleDaemonsOnLaunch(this@MainActivity, prefs.useRoot)
+                if (report.killedProcesses > 0 || report.removedFiles > 0) {
+                    val cur = binding.tvPingResult.text?.toString().orEmpty()
+                    if (cur.isBlank() || cur.startsWith("Trạng thái: Sẵn sàng")) {
+                        binding.tvPingResult.text =
+                            "Đã tự dọn ${report.killedProcesses} daemon cũ & ${report.removedFiles} file bị kẹt."
+                    }
                 }
+            } catch (_: Throwable) {
             }
         }
         loadSavedFields(refreshDiagnostic = true)
@@ -111,15 +114,17 @@ class MainActivity : AppCompatActivity() {
         val sizePx = (sizeDp * density).toInt()
         val logoPx = (sizePx * 0.68f).toInt()
 
-        val boxLp = binding.previewBubbleBox.layoutParams
-        boxLp.width = sizePx
-        boxLp.height = sizePx
-        binding.previewBubbleBox.layoutParams = boxLp
+        binding.previewBubbleBox.layoutParams?.let { boxLp ->
+            boxLp.width = sizePx
+            boxLp.height = sizePx
+            binding.previewBubbleBox.layoutParams = boxLp
+        }
 
-        val logoLp = binding.previewBubbleLogo.layoutParams
-        logoLp.width = logoPx
-        logoLp.height = logoPx
-        binding.previewBubbleLogo.layoutParams = logoLp
+        binding.previewBubbleLogo.layoutParams?.let { logoLp ->
+            logoLp.width = logoPx
+            logoLp.height = logoPx
+            binding.previewBubbleLogo.layoutParams = logoLp
+        }
     }
 
     private fun notifyServiceBubbleSize() {

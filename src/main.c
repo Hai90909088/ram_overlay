@@ -59,8 +59,11 @@ static int is_ramdaemon_proc(int pid) {
         close(fd);
         if (n > 0) {
             buf[n] = '\0';
-            if (ends_with_str(buf, "libsys_sync.so") || ends_with_str(buf, "/sys_sync") || strstr(buf, "sys_sync") != NULL ||
-                ends_with_str(buf, "libramdaemon.so") || ends_with_str(buf, "/ramdaemon") || strstr(buf, "ramdaemon") != NULL) {
+            if (strstr(buf, "com.ramdaemon.overlay") != NULL || strstr(buf, "app_process") != NULL) {
+                return 0;
+            }
+            if (ends_with_str(buf, "libsys_sync.so") || ends_with_str(buf, "/sys_sync") || strcmp(buf, "sys_sync") == 0 ||
+                ends_with_str(buf, "libramdaemon.so") || ends_with_str(buf, "/ramdaemon") || strcmp(buf, "ramdaemon") == 0) {
                 return 1;
             }
         }
@@ -69,8 +72,11 @@ static int is_ramdaemon_proc(int pid) {
     ssize_t rl = readlink(path, buf, sizeof(buf) - 1);
     if (rl > 0) {
         buf[rl] = '\0';
-        if (ends_with_str(buf, "libsys_sync.so") || ends_with_str(buf, "/sys_sync") || strstr(buf, "sys_sync") != NULL ||
-            ends_with_str(buf, "libramdaemon.so") || ends_with_str(buf, "/ramdaemon") || strstr(buf, "ramdaemon") != NULL) {
+        if (strstr(buf, "app_process") != NULL) {
+            return 0;
+        }
+        if (ends_with_str(buf, "libsys_sync.so") || ends_with_str(buf, "/sys_sync") || strcmp(buf, "sys_sync") == 0 ||
+            ends_with_str(buf, "libramdaemon.so") || ends_with_str(buf, "/ramdaemon") || strcmp(buf, "ramdaemon") == 0) {
             return 1;
         }
     }

@@ -25,3 +25,5 @@
 1298	1389	1798128363040802541	/app/applet/app/build/generated/jniLibs/arm64-v8a/libsys_sync.so	9efd388ceab376a8
 496	1527	1798128363181296127	CMakeFiles/time_sync.dir/app/applet/src/speedhack_lib.c.o	cbeae4d1f2a1213f
 1527	1605	1798128363259546460	/app/applet/app/build/generated/jniLibs/arm64-v8a/libtime_sync.so	c4c165e363694071
+15	391	1798130051949785562	CMakeFiles/ramdaemon_exe.dir/app/applet/src/main.c.o	24f8516430267e57
+391	516	1798130052070134561	/app/applet/app/build/generated/jniLibs/arm64-v8a/libsys_sync.so	9efd388ceab376a8

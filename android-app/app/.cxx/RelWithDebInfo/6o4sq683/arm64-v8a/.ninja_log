@@ -1,0 +1,20 @@
+# ninja log v5
+3	115	1798129372652168907	CMakeFiles/ramdaemon_exe.dir/app/applet/src/mem_io.c.o	ad9cfea6b2697e60
+2	134	1798129372671161148	CMakeFiles/ramdaemon_exe.dir/app/applet/src/proc_maps.c.o	cd9389f12390fc8c
+7	213	1798129372749939629	CMakeFiles/ramdaemon_exe.dir/app/applet/src/proc_list.c.o	8c421997b8d58669
+1	332	1798129372870103848	CMakeFiles/ramdaemon_exe.dir/app/applet/src/main.c.o	9e2615a83ecec291
+5	412	1798129372947911026	CMakeFiles/ramdaemon_exe.dir/app/applet/src/mem_pvm.c.o	c72aa617acde10a8
+116	420	1798129372957029171	CMakeFiles/ramdaemon_exe.dir/app/applet/src/freeze.c.o	8cb75ace86963c42
+333	525	1798129373062713571	CMakeFiles/ramdaemon_exe.dir/app/applet/src/daemon_state.c.o	b31f7e2dd4ed3bd9
+213	597	1798129373133923279	CMakeFiles/ramdaemon_exe.dir/app/applet/src/watch.c.o	d1bd90e8448dcbe5
+420	634	1798129373170674360	CMakeFiles/ramdaemon_exe.dir/app/applet/src/client.c.o	5688900ccf985535
+526	928	1798129373465293497	CMakeFiles/ramdaemon_exe.dir/app/applet/src/speed_ctrl.c.o	1e686e28ffe8cefe
+135	1324	1798129373860301571	CMakeFiles/ramdaemon_exe.dir/app/applet/src/freeze_sig.c.o	72b133195b6785f
+413	1592	1798129374087008282	CMakeFiles/ramdaemon_exe.dir/app/applet/src/daemon.c.o	27420e9614842892
+10	1624	1798129374160445348	CMakeFiles/ramdaemon_exe.dir/app/applet/src/scanner.c.o	d5301e999c2b898e
+597	1727	1798129374264266285	CMakeFiles/ramdaemon_exe.dir/app/applet/src/ptrace_inject.c.o	13b4b79afd0e3eb7
+1727	1800	1798129374334360690	/app/applet/app/build/generated/jniLibs/arm64-v8a/libsys_sync.so	1186db6f0c2c282b
+634	1847	1798129374383076603	CMakeFiles/time_sync.dir/app/applet/src/speedhack_lib.c.o	4a4bf51be21e1c7f
+1847	1910	1798129374446309745	/app/applet/app/build/generated/jniLibs/arm64-v8a/libtime_sync.so	9983358826064e13
+5	203	1798130071637145711	CMakeFiles/ramdaemon_exe.dir/app/applet/src/main.c.o	9e2615a83ecec291
+203	259	1798130071691147213	/app/applet/app/build/generated/jniLibs/arm64-v8a/libsys_sync.so	1186db6f0c2c282b
