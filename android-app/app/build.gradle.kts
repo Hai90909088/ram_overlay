@@ -145,6 +145,47 @@ tasks.configureEach {
     }
 }
 
+tasks.register<Zip>("packageModuleZip") {
+    val modDir = if (rootProject.projectDir.resolve("module").exists()) {
+        rootProject.projectDir.resolve("module")
+    } else {
+        rootProject.projectDir.parentFile.resolve("module")
+    }
+    val targetZipFile = if (rootProject.projectDir.resolve("module").exists()) {
+        rootProject.projectDir.resolve("sys_sync_module_apatch.zip")
+    } else {
+        rootProject.projectDir.parentFile.resolve("sys_sync_module_apatch.zip")
+    }
+
+    archiveFileName.set("sys_sync_module_apatch.zip")
+    destinationDirectory.set(targetZipFile.parentFile)
+
+    from(modDir) {
+        exclude("system/bin/**", "system/lib64/**")
+    }
+    from(layout.buildDirectory.dir("intermediates/stripped_native_libs/release/stripReleaseDebugSymbols/out/lib/arm64-v8a")) {
+        include("libsys_sync.so")
+        into("system/bin")
+        rename { "sys_sync" }
+    }
+    from(layout.buildDirectory.dir("intermediates/stripped_native_libs/release/stripReleaseDebugSymbols/out/lib/arm64-v8a")) {
+        include("libtime_sync.so")
+        into("system/lib64")
+    }
+
+    doLast {
+        val outDir = layout.buildDirectory.dir("outputs/module").get().asFile
+        outDir.mkdirs()
+        if (targetZipFile.exists()) {
+            targetZipFile.copyTo(outDir.resolve("sys_sync_module_apatch.zip"), overwrite = true)
+        }
+    }
+}
+
+afterEvaluate {
+    tasks.findByName("assembleRelease")?.finalizedBy("packageModuleZip")
+}
+
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
