@@ -1,0 +1,52 @@
+name: Build RamDaemon APatch KPM
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'kpm/**'
+      - '.github/workflows/build-kpm.yml'
+
+env:
+  ANDROID_SDK_DIR: /usr/local/lib/android/sdk
+  NDK_VERSION: 26.3.11579264
+
+jobs:
+  build-kpm:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Clone KernelPatch headers
+        run: |
+          git clone --depth 1 https://github.com/bmax121/KernelPatch.git /tmp/KernelPatch
+
+      - name: Resolve Android NDK
+        id: ndk
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_DIR}"
+          NDK_DIR="${ANDROID_NDK_LATEST_HOME:-$SDK_ROOT/ndk/$NDK_VERSION}"
+          if [ ! -d "$NDK_DIR" ]; then
+            SDKMANAGER="$(find "$SDK_ROOT" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
+            if [ -n "$SDKMANAGER" ]; then
+              (yes || true) | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+              "$SDKMANAGER" --sdk_root="$SDK_ROOT" "ndk;$NDK_VERSION"
+              NDK_DIR="$SDK_ROOT/ndk/$NDK_VERSION"
+            fi
+          fi
+          test -d "$NDK_DIR"
+          echo "ndk_dir=$NDK_DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Build ramdaemon_kpm.kpm
+        run: |
+          make -C kpm KP_DIR=/tmp/KernelPatch ANDROID_NDK="${{ steps.ndk.outputs.ndk_dir }}"
+          ls -lh kpm/ramdaemon_kpm.kpm
+          file kpm/ramdaemon_kpm.kpm
+
+      - name: Upload KPM Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ramdaemon-kpm
+          path: kpm/ramdaemon_kpm.kpm

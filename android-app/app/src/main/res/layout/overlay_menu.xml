@@ -1,0 +1,2843 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/menuRootPanel"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/rd_bg_dark">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <!-- 1. Top Status Bar: [● PID: xxxx] ... [💧 92%] [✕] -->
+        <LinearLayout
+            android:id="@+id/menuHeader"
+            android:layout_width="match_parent"
+            android:layout_height="34dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingBottom="4dp">
+
+            <LinearLayout
+                android:id="@+id/pillPidStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="26dp"
+                android:background="@drawable/bg_pill_pid"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="10dp">
+
+                <View
+                    android:id="@+id/dotPidStatus"
+                    android:layout_width="7dp"
+                    android:layout_height="7dp"
+                    android:background="@drawable/bg_dot_emerald" />
+
+                <TextView
+                    android:id="@+id/tvHeaderPid"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:fontFamily="monospace"
+                    android:text="PID: ----"
+                    android:textColor="@color/rd_accent_cyan"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/pillHeaderSpeed"
+                android:layout_width="wrap_content"
+                android:layout_height="26dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/bg_pill_teal"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="8dp">
+
+                <TextView
+                    android:id="@+id/tvHeaderSpeed"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:text="⚡ 1x"
+                    android:textColor="@color/rd_accent_cyan"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/btnMinimize"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_marginStart="6dp"
+                android:gravity="center"
+                android:text="✕"
+                android:textColor="@color/rd_text_primary"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <!-- 2. 5 Navigation Tabs (Apps | Memory | Editor | Speed | Settings) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="34dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:id="@+id/btnTabProcesses"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingHorizontal="2dp">
+
+                <ImageView
+                    android:id="@+id/ivTabProcesses"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
+                    android:contentDescription="Processes"
+                    android:src="@drawable/ic_tab_processes"
+                    android:tint="@color/rd_text_secondary" />
+
+                <TextView
+                    android:id="@+id/tvTabProcesses"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Apps"
+                    android:textColor="@color/rd_text_secondary"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/btnTabMemory"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingHorizontal="2dp">
+
+                <ImageView
+                    android:id="@+id/ivTabMemory"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
+                    android:contentDescription="Memory"
+                    android:src="@drawable/ic_tab_memory"
+                    android:tint="@color/rd_accent_cyan" />
+
+                <TextView
+                    android:id="@+id/tvTabMemory"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Scan"
+                    android:textColor="@color/rd_accent_cyan"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/btnTabEditor"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingHorizontal="2dp">
+
+                <ImageView
+                    android:id="@+id/ivTabEditor"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
+                    android:contentDescription="Editor"
+                    android:src="@drawable/ic_tab_editor"
+                    android:tint="@color/rd_text_secondary" />
+
+                <TextView
+                    android:id="@+id/tvTabEditor"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Editor"
+                    android:textColor="@color/rd_text_secondary"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/btnTabSpeed"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingHorizontal="2dp">
+
+                <ImageView
+                    android:id="@+id/ivTabSpeed"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
+                    android:contentDescription="Speed"
+                    android:src="@drawable/ic_tab_speed"
+                    android:tint="@color/rd_text_secondary" />
+
+                <TextView
+                    android:id="@+id/tvTabSpeed"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Speed"
+                    android:textColor="@color/rd_text_secondary"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/btnTabSettings"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingHorizontal="2dp">
+
+                <ImageView
+                    android:id="@+id/ivTabSettings"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
+                    android:contentDescription="Settings"
+                    android:src="@drawable/ic_tab_settings"
+                    android:tint="@color/rd_text_secondary" />
+
+                <TextView
+                    android:id="@+id/tvTabSettings"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="More"
+                    android:textColor="@color/rd_text_secondary"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Main Body Container -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <!-- TAB 1: PROCESSES (Screen 2) -->
+            <LinearLayout
+                android:id="@+id/tabProcesses"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <!-- Attached Target Banner -->
+                <LinearLayout
+                    android:id="@+id/cardAttachedTarget"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_card_selected"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="10dp"
+                    android:paddingVertical="9dp">
+
+                    <TextView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:background="@drawable/bg_pill_teal"
+                        android:gravity="center"
+                        android:text="✓"
+                        android:textColor="@color/rd_accent_cyan"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <ImageView
+                        android:id="@+id/ivAttachedIcon"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_marginStart="8dp"
+                        android:contentDescription="App icon"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/tvAttachedTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:maxWidth="170dp"
+                        android:singleLine="true"
+                        android:ellipsize="end"
+                        android:text="Attached Target"
+                        android:textColor="@color/rd_text_primary"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvAttachedPidBadge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_badge_emerald"
+                        android:fontFamily="monospace"
+                        android:paddingHorizontal="6dp"
+                        android:paddingVertical="2dp"
+                        android:text="PID ----"
+                        android:textColor="@color/rd_accent_emerald"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
+
+                    <TextView
+                        android:id="@+id/btnDetachTarget"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:gravity="center"
+                        android:text="✕"
+                        android:textColor="@color/rd_text_secondary"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <!-- Search Processes Box -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="40dp"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_card_glass"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="10dp">
+
+                    <ImageView
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:contentDescription="Search"
+                        android:src="@drawable/ic_search_cyan" />
+
+                    <EditText
+                        android:id="@+id/etProcessSearch"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:background="@null"
+                        android:hint="Search processes"
+                        android:inputType="textNoSuggestions"
+                        android:textColor="@color/rd_text_primary"
+                        android:textColorHint="#64748B"
+                        android:textSize="12.5sp" />
+
+                    <ImageView
+                        android:id="@+id/btnRefreshProcesses"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:contentDescription="Refresh"
+                        android:padding="3dp"
+                        android:src="@drawable/ic_refresh_cyan" />
+                </LinearLayout>
+
+                <!-- Filter Pills: ALL | USER -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="34dp"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/btnFilterAll"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_card_glass"
+                        android:minWidth="0dp"
+                        android:padding="0dp"
+                        android:text="ALL (0)"
+                        android:textAllCaps="false"
+                        android:textColor="@color/rd_text_secondary"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/btnFilterUser"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_pill_teal"
+                        android:minWidth="0dp"
+                        android:padding="0dp"
+                        android:text="USER (0)"
+                        android:textAllCaps="false"
+                        android:textColor="@color/rd_text_primary"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <ListView
+                    android:id="@+id/lvProcesses"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_marginTop="8dp"
+                    android:layout_weight="1"
+                    android:divider="@android:color/transparent"
+                    android:dividerHeight="6dp" />
+            </LinearLayout>
+
+            <!-- TAB 2: MEMORY (Screen 3) -->
+            <LinearLayout
+                android:id="@+id/tabMemory"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:visibility="visible">
+
+                <!-- Search Sub-bar: Search 1  +  [Undo] -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="28dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/tvSearchSlot1"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Search 1"
+                        android:textColor="@color/rd_accent_cyan"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/btnAddSearchSlot"
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
+                        android:layout_marginStart="10dp"
+                        android:gravity="center"
+                        android:text="+"
+                        android:textColor="@color/rd_accent_cyan"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
+
+                    <Button
+                        android:id="@+id/btnUndo"
+                        android:layout_width="wrap_content"
+                        android:layout_height="24dp"
+                        android:background="@drawable/bg_button_secondary"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="8dp"
+                        android:text="Undo"
+                        android:textAllCaps="false"
+                        android:textColor="@color/rd_text_secondary"
+                        android:textSize="10.5sp" />
+
+                    <Button
+                        android:id="@+id/btnResetScan"
+                        android:layout_width="wrap_content"
+                        android:layout_height="24dp"
+                        android:layout_marginStart="4dp"
+                        android:background="@drawable/bg_button_secondary"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="8dp"
+                        android:text="Reset"
+                        android:textAllCaps="false"
+                        android:textColor="@color/rd_accent_red"
+                        android:textSize="10.5sp" />
+                </LinearLayout>
+
+                <!-- Matches Panel -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_marginTop="6dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_card_glass"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="10dp"
+                        android:paddingVertical="6dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/tvResultsCount"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:ellipsize="end"
+                                android:fontFamily="monospace"
+                                android:maxLines="1"
+                                android:text="0 matches"
+                                android:textColor="@color/rd_accent_cyan"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/btnToggleLiveMemory"
+                                android:layout_width="wrap_content"
+                                android:layout_height="22dp"
+                                android:layout_marginStart="5dp"
+                                android:background="@drawable/bg_badge_emerald"
+                                android:fontFamily="monospace"
+                                android:gravity="center"
+                                android:paddingHorizontal="6dp"
+                                android:text="● LIVE"
+                                android:textColor="@color/rd_accent_emerald"
+                                android:textSize="9.5sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/btnRefreshResults"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="4dp"
+                                android:paddingHorizontal="4dp"
+                                android:text="↻"
+                                android:textColor="@color/rd_text_secondary"
+                                android:textSize="14sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="30dp"
+                            android:layout_marginTop="5dp"
+                            android:orientation="horizontal">
+
+                            <Button
+                                android:id="@+id/btnMemoryEditAll"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_weight="0.8"
+                                android:background="@drawable/bg_button_secondary"
+                                android:ellipsize="end"
+                                android:gravity="center"
+                                android:maxLines="1"
+                                android:minHeight="0dp"
+                                android:minWidth="0dp"
+                                android:paddingHorizontal="4dp"
+                                android:paddingVertical="0dp"
+                                android:text="Edit All"
+                                android:textAllCaps="false"
+                                android:textColor="@color/rd_accent_amber"
+                                android:textSize="10sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/btnMemoryCopySameCell"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_marginStart="4dp"
+                                android:layout_weight="1.2"
+                                android:background="@drawable/bg_pill_teal"
+                                android:ellipsize="end"
+                                android:gravity="center"
+                                android:maxLines="1"
+                                android:minHeight="0dp"
+                                android:minWidth="0dp"
+                                android:paddingHorizontal="4dp"
+                                android:paddingVertical="0dp"
+                                android:text="Copy cùng ô nhớ"
+                                android:textAllCaps="false"
+                                android:textColor="@color/rd_accent_cyan"
+                                android:textSize="10sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/btnMemoryCopyAll"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_marginStart="4dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_button_secondary"
+                                android:ellipsize="end"
+                                android:gravity="center"
+                                android:maxLines="1"
+                                android:minHeight="0dp"
+                                android:minWidth="0dp"
+                                android:paddingHorizontal="4dp"
+                                android:paddingVertical="0dp"
+                                android:text="Copy toàn bộ"
+                                android:textAllCaps="false"
+                                android:textColor="@color/rd_accent_emerald"
+                                android:textSize="10sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="@color/rd_border" />
+
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        android:padding="6dp">
+
+                        <androidx.recyclerview.widget.RecyclerView
+                            android:id="@+id/rvResults"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent" />
+
+                        <ScrollView
+                            android:id="@+id/scrollWatchValues"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:visibility="gone">
+
+                            <TextView
+                                android:id="@+id/tvWatchValues"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="monospace"
+                                android:lineSpacingExtra="4dp"
+                                android:textColor="@color/rd_text_mono"
+                                android:textSize="12sp" />
+                        </ScrollView>
+
+                        <Button
+                            android:id="@+id/btnWatchStop"
+                            android:layout_width="wrap_content"
+                            android:layout_height="32dp"
+                            android:layout_gravity="bottom|end"
+                            android:background="@drawable/bg_btn_cyan_solid"
+                            android:minWidth="0dp"
+                            android:paddingHorizontal="12dp"
+                            android:text="Dừng theo dõi"
+                            android:textAllCaps="false"
+                            android:textColor="@color/rd_bg_dark"
+                            android:textSize="11sp"
+                            android:textStyle="bold"
+                            android:visibility="gone" />
+
+                        <TextView
+                            android:id="@+id/tvMemoryEmpty"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="center"
+                            android:gravity="center"
+                            android:lineSpacingExtra="3dp"
+                            android:text="No matches found.\nEnter target value and tap Search."
+                            android:textColor="@color/rd_text_secondary"
+                            android:textSize="12sp" />
+                    </FrameLayout>
+                </LinearLayout>
+
+                <!-- Bottom Search Control Card -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_card_glass"
+                    android:orientation="vertical"
+                    android:padding="10dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="40dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <EditText
+                            android:id="@+id/etScanValue"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_input"
+                            android:fontFamily="monospace"
+                            android:hint="Scan Value"
+                            android:inputType="text"
+                            android:paddingHorizontal="10dp"
+                            android:textColor="@color/rd_text_primary"
+                            android:textColorHint="#64748B"
+                            android:textSize="12.5sp" />
+
+                        <ImageView
+                            android:id="@+id/btnOperatorInfo"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_marginStart="6dp"
+                            android:contentDescription="Info"
+                            android:padding="3dp"
+                            android:src="@drawable/ic_info_cyan" />
+
+                        <Button
+                            android:id="@+id/btnScanOperator"
+                            android:layout_width="64dp"
+                            android:layout_height="match_parent"
+                            android:layout_marginStart="6dp"
+                            android:background="@drawable/bg_input"
+                            android:minWidth="0dp"
+                            android:paddingHorizontal="6dp"
+                            android:text="= ▾"
+                            android:textAllCaps="false"
+                            android:textColor="@color/rd_text_primary"
+                            android:textSize="12.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:layout_width="13dp"
+                            android:layout_height="13dp"
+                            android:contentDescription="Hint"
+                            android:src="@drawable/ic_bulb_cyan" />
+
+                        <TextView
+                            android:id="@+id/tvOperatorHint"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="5dp"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="Matches addresses equal to the input value"
+                            android:textColor="@color/rd_text_secondary"
+                            android:textSize="10.5sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="36dp"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:id="@+id/btnOpenDataTypes"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_button_secondary"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingHorizontal="8dp">
+
+                            <TextView
+                                android:id="@+id/tvSelectedTypeLabel"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:text="Type: INT"
+                                android:textColor="@color/rd_text_primary"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+
+                            <ImageView
+                                android:layout_width="14dp"
+                                android:layout_height="14dp"
+                                android:contentDescription="Types"
+                                android:src="@drawable/ic_sliders_cyan" />
+                        </LinearLayout>
+
+                        <Button
+                            android:id="@+id/btnNextScan"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_button_secondary"
+                            android:minWidth="0dp"
+                            android:padding="0dp"
+                            android:text="Next Scan"
+                            android:textAllCaps="false"
+                            android:textColor="@color/rd_text_secondary"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <Button
+                            android:id="@+id/btnNewSearch"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_btn_cyan_solid"
+                            android:minWidth="0dp"
+                            android:padding="0dp"
+                            android:text="New Search"
+                            android:textAllCaps="false"
+                            android:textColor="@color/rd_bg_dark"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- TAB 3: EDITOR (Screen 4) -->
+            <LinearLayout
+                android:id="@+id/tabEditor"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <!-- 4 Top Action Buttons -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="34dp"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/btnEditorDeleteAll"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_card_glass"
+                        android:minWidth="0dp"
+                        android:padding="0dp"
+                        android:text="Delete All"
+                        android:textAllCaps="false"
+                        android:textColor="@color/rd_text_primary"
+                        android:textSize="10sp" />
+
+                    <Button
+                        android:id="@+id/btnEditorEditAll"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="4dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_card_glass"
+                        android:minWidth="0dp"
+                        android:padding="0dp"
+                        android:text="Edit All"
+                        android:textAllCaps="false"
+                        android:textColor="@color/rd_text_primary"
+                        android:textSize="10sp" />
+
+                    <Button
+                        android:id="@+id/btnEditorFreezeAll"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="4dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_card_glass"
+                        android:minWidth="0dp"
+                        android:padding="0dp"
+                        android:text="Freeze All"
+                        android:textAllCaps="false"
+                        android:textColor="@color/rd_text_primary"
+                        android:textSize="10sp" />
+
+                    <Button
+                        android:id="@+id/btnEditorUnfreezeAll"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="4dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_card_glass"
+                        android:minWidth="0dp"
+                        android:padding="0dp"
+                        android:text="Unfreeze"
+                        android:textAllCaps="false"
+                        android:textColor="@color/rd_text_primary"
+                        android:textSize="10sp" />
+                </LinearLayout>
+
+                <!-- Live Auto-Refresh Strip for Editor -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="4dp">
+
+                    <TextView
+                        android:id="@+id/tvEditorCount"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:fontFamily="monospace"
+                        android:text="0 saved"
+                        android:textColor="@color/rd_text_secondary"
+                        android:textSize="10.5sp" />
+
+                    <TextView
+                        android:id="@+id/btnToggleLiveEditor"
+                        android:layout_width="wrap_content"
+                        android:layout_height="22dp"
+                        android:background="@drawable/bg_badge_emerald"
+                        android:fontFamily="monospace"
+                        android:gravity="center"
+                        android:paddingHorizontal="6dp"
+                        android:text="● LIVE"
+                        android:textColor="@color/rd_accent_emerald"
+                        android:textSize="9.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/btnRefreshEditor"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp"
+                        android:paddingHorizontal="4dp"
+                        android:text="↻"
+                        android:textColor="@color/rd_text_secondary"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- 5-Column Table Header -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="26dp"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="8dp">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1.35"
+                        android:text="Address"
+                        android:textColor="@color/rd_text_primary"
+                        android:textSize="10.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="0.55"
+                        android:gravity="center"
+                        android:text="Type"
+                        android:textColor="@color/rd_text_primary"
+                        android:textSize="10.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="0.75"
+                        android:gravity="center"
+                        android:text="Value"
+                        android:textColor="@color/rd_text_primary"
+                        android:textSize="10.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="0.5"
+                        android:gravity="center"
+                        android:text="Freeze"
+                        android:textColor="@color/rd_text_primary"
+                        android:textSize="10.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="0.55"
+                        android:gravity="end"
+                        android:text="Actions"
+                        android:textColor="@color/rd_text_primary"
+                        android:textSize="10.5sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/rd_border" />
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_marginTop="6dp"
+                    android:layout_weight="1">
+
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/rvFreeze"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent" />
+
+                    <LinearLayout
+                        android:id="@+id/layoutEditorEmpty"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:gravity="center"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="16dp">
+
+                        <ImageView
+                            android:layout_width="22dp"
+                            android:layout_height="22dp"
+                            android:contentDescription="Empty"
+                            android:src="@drawable/ic_info_cyan"
+                            android:tint="@color/rd_text_secondary" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="No addresses saved yet."
+                            android:textColor="@color/rd_text_secondary"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:gravity="center"
+                            android:text="Tap on results in the Memory tab to add them here."
+                            android:textColor="@color/rd_text_secondary"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+                </FrameLayout>
+            </LinearLayout>
+
+            <!-- TAB 4: TURBO SPEEDHACK COCKPIT -->
+            <ScrollView
+                android:id="@+id/tabSpeed"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:fillViewport="true"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingBottom="8dp">
+
+                    <!-- Hero Speedometer Cockpit Card -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_speed_hero"
+                        android:orientation="vertical"
+                        android:padding="12dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:fontFamily="monospace"
+                                android:text="⚡ TURBO SPEED ENGINE"
+                                android:textColor="@color/rd_accent_cyan"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvSpeedTierBadge"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:background="@drawable/bg_badge_emerald"
+                                android:fontFamily="monospace"
+                                android:paddingHorizontal="8dp"
+                                android:paddingVertical="2dp"
+                                android:text="NORMAL"
+                                android:textColor="@color/rd_accent_emerald"
+                                android:textSize="9.5sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/tvSpeedHeroValue"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:fontFamily="monospace"
+                                android:text="1x"
+                                android:textColor="@color/rd_cyan_bright"
+                                android:textSize="34sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/btnSpeedReset1x"
+                                android:layout_width="wrap_content"
+                                android:layout_height="34dp"
+                                android:background="@drawable/bg_button_secondary"
+                                android:gravity="center"
+                                android:minHeight="0dp"
+                                android:minWidth="0dp"
+                                android:paddingHorizontal="12dp"
+                                android:paddingVertical="0dp"
+                                android:text="↺ Reset 1x"
+                                android:textAllCaps="false"
+                                android:textColor="@color/rd_accent_amber"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/tvSpeedTelemetry"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:fontFamily="monospace"
+                            android:text="Chưa kích hoạt — Tiêm trực tiếp vào PID (không restart)"
+                            android:textColor="@color/rd_text_secondary"
+                            android:textSize="10sp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="34dp"
+                            android:layout_marginTop="8dp"
+                            android:orientation="horizontal">
+
+                            <Button
+                                android:id="@+id/btnSpeedEnableWrap"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_weight="1.5"
+                                android:background="@drawable/bg_btn_cyan_solid"
+                                android:ellipsize="end"
+                                android:gravity="center"
+                                android:maxLines="1"
+                                android:minHeight="0dp"
+                                android:minWidth="0dp"
+                                android:paddingHorizontal="8dp"
+                                android:paddingVertical="0dp"
+                                android:text="⚡ Tiêm nóng Speed Engine"
+                                android:textAllCaps="false"
+                                android:textColor="@color/rd_bg_dark"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/btnSpeedRefreshStatus"
+                                android:layout_width="36dp"
+                                android:layout_height="match_parent"
+                                android:layout_marginStart="5dp"
+                                android:background="@drawable/bg_button_secondary"
+                                android:gravity="center"
+                                android:minHeight="0dp"
+                                android:minWidth="0dp"
+                                android:padding="0dp"
+                                android:text="↻"
+                                android:textColor="@color/rd_accent_cyan"
+                                android:textSize="14sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/btnSpeedDisableWrap"
+                                android:layout_width="wrap_content"
+                                android:layout_height="match_parent"
+                                android:layout_marginStart="5dp"
+                                android:background="@drawable/bg_button_secondary"
+                                android:gravity="center"
+                                android:minHeight="0dp"
+                                android:minWidth="0dp"
+                                android:paddingHorizontal="8dp"
+                                android:paddingVertical="0dp"
+                                android:text="Tắt Hook"
+                                android:textAllCaps="false"
+                                android:textColor="@color/rd_accent_red"
+                                android:textSize="10.5sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- 7 Iconic Speed Presets: 0.1 | 1 | 3 | 5 | 10 | 50 | 500 -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/bg_card_glass"
+                        android:orientation="vertical"
+                        android:padding="10dp">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginBottom="6dp"
+                            android:fontFamily="monospace"
+                            android:text="MỨC TỐC ĐỘ NHANH (0.1x → 500x)"
+                            android:textColor="@color/rd_text_secondary"
+                            android:textSize="10sp"
+                            android:textStyle="bold" />
+
+                        <!-- Row 1: 0.1x | 1x | 3x | 5x -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="40dp"
+                            android:orientation="horizontal">
+
+                            <Button
+                                android:id="@+id/btnSpeedPreset01"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_speed_preset_normal"
+                                android:fontFamily="monospace"
+                                android:gravity="center"
+                                android:minHeight="0dp"
+                                android:minWidth="0dp"
+                                android:padding="0dp"
+                                android:text="0.1x"
+                                android:textAllCaps="false"
+                                android:textColor="@color/rd_accent_blue"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/btnSpeedPreset1"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_marginStart="5dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_speed_preset_active"
+                                android:fontFamily="monospace"
+                                android:gravity="center"
+                                android:minHeight="0dp"
+                                android:minWidth="0dp"
+                                android:padding="0dp"
+                                android:text="1x"
+                                android:textAllCaps="false"
+                                android:textColor="@color/rd_bg_dark"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/btnSpeedPreset3"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_marginStart="5dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_speed_preset_normal"
+                                android:fontFamily="monospace"
+                                android:gravity="center"
+                                android:minHeight="0dp"
+                                android:minWidth="0dp"
+                                android:padding="0dp"
+                                android:text="3x"
+                                android:textAllCaps="false"
+                                android:textColor="@color/rd_accent_emerald"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/btnSpeedPreset5"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_marginStart="5dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_speed_preset_normal"
+                                android:fontFamily="monospace"
+                                android:gravity="center"
+                                android:minHeight="0dp"
+                                android:minWidth="0dp"
+                                android:padding="0dp"
+                                android:text="5x"
+                                android:textAllCaps="false"
+                                android:textColor="@color/rd_accent_emerald"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <!-- Row 2: 10x | 50x | 500x HYPER -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="44dp"
+                            android:layout_marginTop="6dp"
+                            android:orientation="horizontal">
+
+                            <Button
+                                android:id="@+id/btnSpeedPreset10"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_speed_preset_normal"
+                                android:fontFamily="monospace"
+                                android:gravity="center"
+                                android:minHeight="0dp"
+                                android:minWidth="0dp"
+                                android:padding="0dp"
+                                android:text="10x"
+                                android:textAllCaps="false"
+                                android:textColor="@color/rd_accent_cyan"
+                                android:textSize="14sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/btnSpeedPreset50"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_marginStart="6dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_speed_preset_normal"
+                                android:fontFamily="monospace"
+                                android:gravity="center"
+                                android:minHeight="0dp"
+                                android:minWidth="0dp"
+                                android:padding="0dp"
+                                android:text="50x"
+                                android:textAllCaps="false"
+                                android:textColor="@color/rd_accent_amber"
+                                android:textSize="14sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/btnSpeedPreset500"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_marginStart="6dp"
+                                android:layout_weight="1.25"
+                                android:background="@drawable/bg_speed_preset_normal"
+                                android:fontFamily="monospace"
+                                android:gravity="center"
+                                android:minHeight="0dp"
+                                android:minWidth="0dp"
+                                android:padding="0dp"
+                                android:text="⚡ 500x"
+                                android:textAllCaps="false"
+                                android:textColor="@color/rd_accent_red"
+                                android:textSize="14.5sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <!-- Logarithmic Turbo Slider + Step Controls -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="34dp"
+                            android:layout_marginTop="8dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <Button
+                                android:id="@+id/btnSpeedStepDown"
+                                android:layout_width="32dp"
+                                android:layout_height="30dp"
+                                android:background="@drawable/bg_button_secondary"
+                                android:gravity="center"
+                                android:minHeight="0dp"
+                                android:minWidth="0dp"
+                                android:padding="0dp"
+                                android:text="−"
+                                android:textColor="@color/rd_accent_cyan"
+                                android:textSize="15sp"
+                                android:textStyle="bold" />
+
+                            <SeekBar
+                                android:id="@+id/seekSpeedRate"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginHorizontal="6dp"
+                                android:layout_weight="1"
+                                android:max="1000"
+                                android:progress="270"
+                                android:progressTint="@color/rd_accent_cyan"
+                                android:thumbTint="@color/rd_cyan_bright" />
+
+                            <Button
+                                android:id="@+id/btnSpeedStepUp"
+                                android:layout_width="32dp"
+                                android:layout_height="30dp"
+                                android:background="@drawable/bg_button_secondary"
+                                android:gravity="center"
+                                android:minHeight="0dp"
+                                android:minWidth="0dp"
+                                android:padding="0dp"
+                                android:text="+"
+                                android:textColor="@color/rd_accent_cyan"
+                                android:textSize="15sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <!-- Custom Speed Input -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="36dp"
+                            android:layout_marginTop="6dp"
+                            android:orientation="horizontal">
+
+                            <EditText
+                                android:id="@+id/etSpeedCustom"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_input"
+                                android:fontFamily="monospace"
+                                android:hint="Tốc độ tùy chỉnh (0.1 - 500)"
+                                android:inputType="numberDecimal"
+                                android:paddingHorizontal="10dp"
+                                android:singleLine="true"
+                                android:textColor="@color/rd_text_primary"
+                                android:textColorHint="@color/rd_text_secondary"
+                                android:textSize="12sp" />
+
+                            <Button
+                                android:id="@+id/btnSpeedApplyCustom"
+                                android:layout_width="wrap_content"
+                                android:layout_height="match_parent"
+                                android:layout_marginStart="6dp"
+                                android:background="@drawable/bg_pill_teal"
+                                android:gravity="center"
+                                android:minHeight="0dp"
+                                android:minWidth="0dp"
+                                android:paddingHorizontal="12dp"
+                                android:paddingVertical="0dp"
+                                android:text="Áp dụng"
+                                android:textAllCaps="false"
+                                android:textColor="@color/rd_accent_cyan"
+                                android:textSize="11.5sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- CARD 2: Hold-to-Turbo Quick Speed Button -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/bg_card_glass"
+                        android:orientation="vertical"
+                        android:padding="10dp">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="monospace"
+                            android:text="⚡ GIỮ ĐỂ BẬT NHANH SPEED (BUÔNG TAY TỰ VỀ 1X)"
+                            android:textColor="@color/rd_accent_amber"
+                            android:textSize="10sp"
+                            android:textStyle="bold" />
+
+                        <!-- Hold-to-Turbo Rate Selector -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="32dp"
+                            android:layout_marginTop="6dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="monospace"
+                                android:text="Tốc độ khi giữ:"
+                                android:textColor="@color/rd_text_secondary"
+                                android:textSize="10.5sp" />
+
+                            <Button
+                                android:id="@+id/btnBurstRate50"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_marginStart="6dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_button_secondary"
+                                android:fontFamily="monospace"
+                                android:gravity="center"
+                                android:minHeight="0dp"
+                                android:minWidth="0dp"
+                                android:padding="0dp"
+                                android:text="50x"
+                                android:textAllCaps="false"
+                                android:textColor="@color/rd_accent_amber"
+                                android:textSize="10.5sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/btnBurstRate100"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_marginStart="5dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_pill_teal"
+                                android:fontFamily="monospace"
+                                android:gravity="center"
+                                android:minHeight="0dp"
+                                android:minWidth="0dp"
+                                android:padding="0dp"
+                                android:text="100x"
+                                android:textAllCaps="false"
+                                android:textColor="@color/rd_accent_cyan"
+                                android:textSize="10.5sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/btnBurstRate500"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_marginStart="5dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_button_secondary"
+                                android:fontFamily="monospace"
+                                android:gravity="center"
+                                android:minHeight="0dp"
+                                android:minWidth="0dp"
+                                android:padding="0dp"
+                                android:text="500x"
+                                android:textAllCaps="false"
+                                android:textColor="@color/rd_accent_red"
+                                android:textSize="10.5sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/tvHoldTurboHint"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="5dp"
+                            android:fontFamily="monospace"
+                            android:text="Nhấn giữ nút ⚡ cạnh nút nổi để chạy 100x, buông tay lập tức về 1x"
+                            android:textColor="@color/rd_text_secondary"
+                            android:textSize="10sp" />
+
+                        <CheckBox
+                            android:id="@+id/cbSpeedHoldTurbo"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:buttonTint="@color/rd_accent_red"
+                            android:checked="true"
+                            android:minHeight="28dp"
+                            android:text="Hiện nút Giữ để Turbo (⚡ cạnh nút nổi — buông tay tự về 1x)"
+                            android:textColor="@color/rd_text_primary"
+                            android:textSize="10.5sp" />
+                    </LinearLayout>
+
+                    <!-- Options & Zero-Restart TimeScale RAM Binding -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/bg_card_glass"
+                        android:orientation="vertical"
+                        android:padding="10dp">
+
+                        <CheckBox
+                            android:id="@+id/cbSpeedHookSleep"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:buttonTint="@color/rd_accent_cyan"
+                            android:checked="true"
+                            android:minHeight="28dp"
+                            android:text="Đồng bộ Sleep/Delay (tăng tốc cả vòng lặp chờ)"
+                            android:textColor="@color/rd_text_primary"
+                            android:textSize="11sp" />
+
+                        <CheckBox
+                            android:id="@+id/cbSpeedMiniHud"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:buttonTint="@color/rd_accent_emerald"
+                            android:checked="false"
+                            android:minHeight="28dp"
+                            android:text="Hiện thanh Mini Speed HUD cạnh nút nổi (chỉnh nhanh trong game)"
+                            android:textColor="@color/rd_text_primary"
+                            android:textSize="11sp" />
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="1dp"
+                            android:layout_marginVertical="6dp"
+                            android:background="@color/rd_border" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="monospace"
+                            android:text="GẮN Ô NHỚ TIMESCALE (KHÔNG CẦN RESTART GAME)"
+                            android:textColor="@color/rd_text_secondary"
+                            android:textSize="9.5sp"
+                            android:textStyle="bold" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="34dp"
+                            android:layout_marginTop="5dp"
+                            android:orientation="horizontal">
+
+                            <EditText
+                                android:id="@+id/etSpeedBindAddr"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_input"
+                                android:fontFamily="monospace"
+                                android:hint="Địa chỉ hex (vd 0x7a123400)"
+                                android:inputType="textNoSuggestions"
+                                android:paddingHorizontal="8dp"
+                                android:singleLine="true"
+                                android:textColor="@color/rd_text_mono"
+                                android:textColorHint="@color/rd_text_secondary"
+                                android:textSize="11sp" />
+
+                            <Button
+                                android:id="@+id/btnSpeedBindAddr"
+                                android:layout_width="wrap_content"
+                                android:layout_height="match_parent"
+                                android:layout_marginStart="5dp"
+                                android:background="@drawable/bg_pill_teal"
+                                android:gravity="center"
+                                android:minHeight="0dp"
+                                android:minWidth="0dp"
+                                android:paddingHorizontal="10dp"
+                                android:paddingVertical="0dp"
+                                android:text="Gắn f32"
+                                android:textAllCaps="false"
+                                android:textColor="@color/rd_accent_cyan"
+                                android:textSize="10.5sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/btnSpeedUnbindAddr"
+                                android:layout_width="wrap_content"
+                                android:layout_height="match_parent"
+                                android:layout_marginStart="4dp"
+                                android:background="@drawable/bg_button_secondary"
+                                android:gravity="center"
+                                android:minHeight="0dp"
+                                android:minWidth="0dp"
+                                android:paddingHorizontal="8dp"
+                                android:paddingVertical="0dp"
+                                android:text="Gỡ"
+                                android:textAllCaps="false"
+                                android:textColor="@color/rd_text_secondary"
+                                android:textSize="10.5sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <Button
+                            android:id="@+id/btnSpeedBindFromEditor"
+                            android:layout_width="match_parent"
+                            android:layout_height="30dp"
+                            android:layout_marginTop="5dp"
+                            android:background="@drawable/bg_button_secondary"
+                            android:gravity="center"
+                            android:minHeight="0dp"
+                            android:minWidth="0dp"
+                            android:paddingHorizontal="8dp"
+                            android:paddingVertical="0dp"
+                            android:text="Lấy địa chỉ đầu tiên từ tab Editor làm TimeScale"
+                            android:textAllCaps="false"
+                            android:textColor="@color/rd_accent_emerald"
+                            android:textSize="10.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+            </ScrollView>
+
+            <!-- TAB 5: SETTINGS (Memory Regions + Scan Engine) -->
+            <LinearLayout
+                android:id="@+id/tabSettings"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <!-- Header Bar: Memory Regions | ✓ 4 • 0.00 MB | ALL | [Scan Engine] -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="32dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/tvSettingsHeaderTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Memory Regions"
+                        android:textColor="@color/rd_text_primary"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvRegionsSummary"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_badge_emerald"
+                        android:fontFamily="monospace"
+                        android:paddingHorizontal="7dp"
+                        android:paddingVertical="2dp"
+                        android:text="✓ 4 • 0.00 MB"
+                        android:textColor="@color/rd_accent_emerald"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
+
+                    <TextView
+                        android:id="@+id/btnRegionsAll"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:paddingHorizontal="6dp"
+                        android:paddingVertical="4dp"
+                        android:text="ALL"
+                        android:textColor="@color/rd_accent_cyan"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:id="@+id/btnToggleSettingsSubView"
+                        android:layout_width="wrap_content"
+                        android:layout_height="28dp"
+                        android:layout_marginStart="4dp"
+                        android:background="@drawable/bg_card_glass"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="8dp">
+
+                        <ImageView
+                            android:layout_width="12dp"
+                            android:layout_height="12dp"
+                            android:contentDescription="Scan Engine"
+                            android:src="@drawable/ic_sliders_cyan" />
+
+                        <TextView
+                            android:id="@+id/tvToggleSettingsLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="4dp"
+                            android:text="Scan Engine"
+                            android:textColor="@color/rd_text_primary"
+                            android:textSize="10.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Sub-view A: Memory Regions List (Screen 1) -->
+                <ScrollView
+                    android:id="@+id/layoutSettingsRegions"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_marginTop="6dp"
+                    android:layout_weight="1">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <LinearLayout
+                            android:id="@+id/rowRegAnon"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_card_selected"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingHorizontal="8dp"
+                            android:paddingVertical="4dp">
+                            <CheckBox
+                                android:id="@+id/cbRegAnon"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:buttonTint="@color/rd_accent_cyan"
+                                android:text="Anonymous"
+                                android:textColor="@color/rd_accent_cyan"
+                                android:textSize="12sp" />
+                            <TextView
+                                android:id="@+id/tvRegSizeAnon"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="monospace"
+                                android:text="0.00 MB ⌄"
+                                android:textColor="@color/rd_text_secondary"
+                                android:textSize="10.5sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/rowRegCppAlloc"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="5dp"
+                            android:background="@drawable/bg_card_selected"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingHorizontal="8dp"
+                            android:paddingVertical="4dp">
+                            <CheckBox
+                                android:id="@+id/cbRegCppAlloc"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:buttonTint="@color/rd_accent_cyan"
+                                android:text="C++ Alloc (malloc, scudo...)"
+                                android:textColor="@color/rd_accent_cyan"
+                                android:textSize="11.5sp" />
+                            <TextView
+                                android:id="@+id/tvRegSizeCppAlloc"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="monospace"
+                                android:text="0.00 MB ⌄"
+                                android:textColor="@color/rd_text_secondary"
+                                android:textSize="10.5sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/rowRegCppBss"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="5dp"
+                            android:background="@drawable/bg_card_glass"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingHorizontal="8dp"
+                            android:paddingVertical="4dp">
+                            <CheckBox
+                                android:id="@+id/cbRegCppBss"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:buttonTint="@color/rd_accent_cyan"
+                                android:text="C++ BSS"
+                                android:textColor="@color/rd_text_primary"
+                                android:textSize="12sp" />
+                            <TextView
+                                android:id="@+id/tvRegSizeCppBss"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="monospace"
+                                android:text="0.00 MB ⌄"
+                                android:textColor="@color/rd_text_secondary"
+                                android:textSize="10.5sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/rowRegCppData"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="5dp"
+                            android:background="@drawable/bg_card_glass"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingHorizontal="8dp"
+                            android:paddingVertical="4dp">
+                            <CheckBox
+                                android:id="@+id/cbRegCppData"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:buttonTint="@color/rd_accent_cyan"
+                                android:text="C++ Data"
+                                android:textColor="@color/rd_text_primary"
+                                android:textSize="12sp" />
+                            <TextView
+                                android:id="@+id/tvRegSizeCppData"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="monospace"
+                                android:text="0.00 MB ⌄"
+                                android:textColor="@color/rd_text_secondary"
+                                android:textSize="10.5sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/rowRegJavaHeap"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="5dp"
+                            android:background="@drawable/bg_card_glass"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingHorizontal="8dp"
+                            android:paddingVertical="4dp">
+                            <CheckBox
+                                android:id="@+id/cbRegJavaHeap"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:buttonTint="@color/rd_accent_cyan"
+                                android:text="Java Heap"
+                                android:textColor="@color/rd_text_primary"
+                                android:textSize="12sp" />
+                            <TextView
+                                android:id="@+id/tvRegSizeJavaHeap"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="monospace"
+                                android:text="0.00 MB ⌄"
+                                android:textColor="@color/rd_text_secondary"
+                                android:textSize="10.5sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/rowRegStack"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="5dp"
+                            android:background="@drawable/bg_card_glass"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingHorizontal="8dp"
+                            android:paddingVertical="4dp">
+                            <CheckBox
+                                android:id="@+id/cbRegStack"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:buttonTint="@color/rd_accent_cyan"
+                                android:text="Stack"
+                                android:textColor="@color/rd_text_primary"
+                                android:textSize="12sp" />
+                            <TextView
+                                android:id="@+id/tvRegSizeStack"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="monospace"
+                                android:text="0.00 MB ⌄"
+                                android:textColor="@color/rd_text_secondary"
+                                android:textSize="10.5sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/rowRegAshmem"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="5dp"
+                            android:background="@drawable/bg_card_glass"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingHorizontal="8dp"
+                            android:paddingVertical="4dp">
+                            <CheckBox
+                                android:id="@+id/cbRegAshmem"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:buttonTint="@color/rd_accent_cyan"
+                                android:text="Ashmem"
+                                android:textColor="@color/rd_text_primary"
+                                android:textSize="12sp" />
+                            <TextView
+                                android:id="@+id/tvRegSizeAshmem"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="monospace"
+                                android:text="0.00 MB ⌄"
+                                android:textColor="@color/rd_text_secondary"
+                                android:textSize="10.5sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/rowRegNativeLibs"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="5dp"
+                            android:background="@drawable/bg_card_glass"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingHorizontal="8dp"
+                            android:paddingVertical="4dp">
+                            <CheckBox
+                                android:id="@+id/cbRegNativeLibs"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:buttonTint="@color/rd_accent_cyan"
+                                android:text="Native Libraries"
+                                android:textColor="@color/rd_text_primary"
+                                android:textSize="12sp" />
+                            <TextView
+                                android:id="@+id/tvRegSizeNativeLibs"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="monospace"
+                                android:text="0.00 MB ⌄"
+                                android:textColor="@color/rd_text_secondary"
+                                android:textSize="10.5sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/rowRegFiles"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="5dp"
+                            android:background="@drawable/bg_card_glass"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingHorizontal="8dp"
+                            android:paddingVertical="4dp">
+                            <CheckBox
+                                android:id="@+id/cbRegFiles"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:buttonTint="@color/rd_accent_cyan"
+                                android:text="Files"
+                                android:textColor="@color/rd_text_primary"
+                                android:textSize="12sp" />
+                            <TextView
+                                android:id="@+id/tvRegSizeFiles"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="monospace"
+                                android:text="0.00 MB ⌄"
+                                android:textColor="@color/rd_text_secondary"
+                                android:textSize="10.5sp" />
+                        </LinearLayout>
+
+                        <EditText
+                            android:id="@+id/etCustomRegionFilter"
+                            android:layout_width="match_parent"
+                            android:layout_height="38dp"
+                            android:layout_marginTop="6dp"
+                            android:background="@drawable/bg_card_glass"
+                            android:hint="Custom Filter (vd: libil2cpp.so)"
+                            android:inputType="textNoSuggestions"
+                            android:paddingHorizontal="10dp"
+                            android:textColor="@color/rd_text_primary"
+                            android:textColorHint="#64748B"
+                            android:textSize="11.5sp" />
+                    </LinearLayout>
+                </ScrollView>
+
+                <!-- Sub-view B: Scan Engine & Overlay Settings -->
+                <ScrollView
+                    android:id="@+id/layoutSettingsEngine"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_marginTop="6dp"
+                    android:layout_weight="1"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Package Name (tự động lấy PID)"
+                            android:textColor="@color/rd_text_secondary"
+                            android:textSize="11sp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="38dp"
+                            android:layout_marginTop="4dp"
+                            android:orientation="horizontal">
+
+                            <EditText
+                                android:id="@+id/etOverlayPackage"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_input"
+                                android:fontFamily="monospace"
+                                android:hint="com.example.game"
+                                android:inputType="textNoSuggestions"
+                                android:paddingHorizontal="8dp"
+                                android:textColor="@color/rd_text_mono"
+                                android:textColorHint="#64748B"
+                                android:textSize="11.5sp" />
+
+                            <Button
+                                android:id="@+id/btnOverlayAutoPid"
+                                android:layout_width="wrap_content"
+                                android:layout_height="match_parent"
+                                android:layout_marginStart="4dp"
+                                android:background="@drawable/bg_btn_cyan_solid"
+                                android:minWidth="0dp"
+                                android:paddingHorizontal="10dp"
+                                android:text="Lấy PID"
+                                android:textAllCaps="false"
+                                android:textColor="@color/rd_bg_dark"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="36dp"
+                            android:layout_marginTop="6dp"
+                            android:orientation="horizontal">
+
+                            <EditText
+                                android:id="@+id/etOverlayPid"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_weight="0.8"
+                                android:background="@drawable/bg_input"
+                                android:hint="PID"
+                                android:inputType="number"
+                                android:paddingHorizontal="8dp"
+                                android:textColor="@color/rd_text_primary"
+                                android:textSize="11.5sp" />
+
+                            <EditText
+                                android:id="@+id/etOverlayToken"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_marginStart="6dp"
+                                android:layout_weight="1.5"
+                                android:background="@drawable/bg_input"
+                                android:fontFamily="monospace"
+                                android:hint="Token"
+                                android:inputType="textNoSuggestions"
+                                android:paddingHorizontal="8dp"
+                                android:textColor="@color/rd_text_mono"
+                                android:textSize="10.5sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="34dp"
+                            android:layout_marginTop="6dp"
+                            android:orientation="horizontal">
+
+                            <Button
+                                android:id="@+id/btnOverlayPing"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_button_secondary"
+                                android:text="Ping"
+                                android:textAllCaps="false"
+                                android:textColor="@color/rd_text_primary"
+                                android:textSize="11sp" />
+
+                            <Button
+                                android:id="@+id/btnDaemonStartRoot"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_marginStart="4dp"
+                                android:layout_weight="1.1"
+                                android:background="@drawable/bg_btn_cyan_solid"
+                                android:text="Start Engine"
+                                android:textAllCaps="false"
+                                android:textColor="@color/rd_bg_dark"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/btnDaemonStopRoot"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_marginStart="4dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_button_secondary"
+                                android:text="Stop"
+                                android:textAllCaps="false"
+                                android:textColor="@color/rd_accent_red"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+
+                        <CheckBox
+                            android:id="@+id/cbOverlayAntiDetect"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:checked="true"
+                            android:text="Chống phát hiện menu (ẩn Accessibility, cho phép chụp màn hình)"
+                            android:textColor="@color/rd_accent_emerald"
+                            android:textSize="11sp" />
+
+                        <CheckBox
+                            android:id="@+id/cbOverlayLiveRefresh"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:checked="true"
+                            android:text="Tự động làm mới giá trị trực tiếp (~500ms)"
+                            android:textColor="@color/rd_accent_cyan"
+                            android:textSize="11sp" />
+
+                        <TextView
+                            android:id="@+id/tvOverlayBubbleSize"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="Kích thước nút nổi: 68 dp"
+                            android:textColor="@color/rd_text_secondary"
+                            android:textSize="11sp" />
+
+                        <SeekBar
+                            android:id="@+id/seekOverlayBubbleSize"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:max="68"
+                            android:progress="24"
+                            android:progressTint="@color/rd_accent_cyan"
+                            android:thumbTint="@color/rd_accent_cyan" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="Kiểu bàn phím trong menu nổi"
+                            android:textColor="@color/rd_accent_cyan"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+
+                        <RadioGroup
+                            android:id="@+id/rgKeyboardMode"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:orientation="vertical">
+
+                            <RadioButton
+                                android:id="@+id/rbKeyboardBuiltIn"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:buttonTint="@color/rd_accent_cyan"
+                                android:checked="true"
+                                android:text="Bàn phím tích hợp trong menu (chặn bàn phím điện thoại)"
+                                android:textColor="@color/rd_text_primary"
+                                android:textSize="11sp" />
+
+                            <RadioButton
+                                android:id="@+id/rbKeyboardSystem"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:buttonTint="@color/rd_accent_cyan"
+                                android:text="Bàn phím điện thoại (IME hệ thống)"
+                                android:textColor="@color/rd_text_secondary"
+                                android:textSize="11sp" />
+                        </RadioGroup>
+
+                        <Button
+                            android:id="@+id/btnCloseService"
+                            android:layout_width="match_parent"
+                            android:layout_height="34dp"
+                            android:layout_marginTop="10dp"
+                            android:background="@drawable/bg_button_secondary"
+                            android:text="Tắt hoàn toàn Service Nút Nổi"
+                            android:textAllCaps="false"
+                            android:textColor="@color/rd_accent_red"
+                            android:textSize="11.5sp" />
+                    </LinearLayout>
+                </ScrollView>
+            </LinearLayout>
+        </FrameLayout>
+    </LinearLayout>
+
+    <!-- Inline Modal Action Sheet (Edit Value / Edit All / Select Data Types) -->
+    <FrameLayout
+        android:id="@+id/actionSheetOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#CC050811"
+        android:clickable="true"
+        android:focusable="true"
+        android:padding="14dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/actionSheetCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_card_glass"
+            android:clickable="true"
+            android:focusable="true"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvSheetTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Thao tác địa chỉ"
+                        android:textColor="@color/rd_accent_cyan"
+                        android:textSize="13.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvSheetSub"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:fontFamily="monospace"
+                        android:textColor="@color/rd_text_secondary"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <Button
+                    android:id="@+id/btnSheetTopClose"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_button_secondary"
+                    android:minWidth="0dp"
+                    android:padding="0dp"
+                    android:text="✕"
+                    android:textColor="@color/rd_accent_red"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Edit Address Section -->
+            <LinearLayout
+                android:id="@+id/sheetEditSection"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="vertical">
+
+                <EditText
+                    android:id="@+id/etSheetNewValue"
+                    android:layout_width="match_parent"
+                    android:layout_height="40dp"
+                    android:background="@drawable/bg_input"
+                    android:hint="Nhập giá trị mới..."
+                    android:inputType="text"
+                    android:paddingHorizontal="10dp"
+                    android:textColor="@color/rd_text_primary"
+                    android:textSize="13sp" />
+
+                <Button
+                    android:id="@+id/btnSheetFreeze"
+                    android:layout_width="match_parent"
+                    android:layout_height="36dp"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_btn_cyan_solid"
+                    android:text="Đóng băng giá trị (freeze_add + start)"
+                    android:textAllCaps="false"
+                    android:textColor="@color/rd_bg_dark"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btnSheetWatch"
+                    android:layout_width="match_parent"
+                    android:layout_height="36dp"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/bg_btn_cyan_solid"
+                    android:text="Theo dõi trực tiếp (live watch)"
+                    android:textAllCaps="false"
+                    android:textColor="@color/rd_bg_dark"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btnSheetWriteRoot"
+                    android:layout_width="match_parent"
+                    android:layout_height="36dp"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/bg_button_secondary"
+                    android:text="Ghi 1 lần (Write)"
+                    android:textAllCaps="false"
+                    android:textColor="@color/rd_accent_emerald"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnSheetCopyAddr"
+                    android:layout_width="match_parent"
+                    android:layout_height="34dp"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/bg_button_secondary"
+                    android:text="Sao chép địa chỉ (Clipboard)"
+                    android:textAllCaps="false"
+                    android:textColor="@color/rd_text_primary"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <!-- Batch Edit All Section -->
+            <LinearLayout
+                android:id="@+id/sheetBatchEditSection"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <EditText
+                    android:id="@+id/etBatchEditVal"
+                    android:layout_width="match_parent"
+                    android:layout_height="40dp"
+                    android:background="@drawable/bg_input"
+                    android:hint="Giá trị mới cho tối đa 150 kết quả (vd: 999)"
+                    android:inputType="text"
+                    android:paddingHorizontal="10dp"
+                    android:textColor="@color/rd_text_primary"
+                    android:textSize="12.5sp" />
+
+                <Button
+                    android:id="@+id/btnApplyBatchEdit"
+                    android:layout_width="match_parent"
+                    android:layout_height="36dp"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_btn_cyan_solid"
+                    android:text="Áp dụng Edit All"
+                    android:textAllCaps="false"
+                    android:textColor="@color/rd_bg_dark"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Select Data Types Section -->
+            <LinearLayout
+                android:id="@+id/sheetDataTypesSection"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="30dp"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/btnTypePresetAll"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_button_secondary"
+                        android:minWidth="0dp"
+                        android:padding="0dp"
+                        android:text="ALL"
+                        android:textColor="@color/rd_text_primary"
+                        android:textSize="10sp" />
+
+                    <Button
+                        android:id="@+id/btnTypePresetInts"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="4dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_button_secondary"
+                        android:minWidth="0dp"
+                        android:padding="0dp"
+                        android:text="INTs"
+                        android:textAllCaps="false"
+                        android:textColor="@color/rd_text_primary"
+                        android:textSize="10sp" />
+
+                    <Button
+                        android:id="@+id/btnTypePresetFloats"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="4dp"
+                        android:layout_weight="1.2"
+                        android:background="@drawable/bg_button_secondary"
+                        android:minWidth="0dp"
+                        android:padding="0dp"
+                        android:text="FLOATs"
+                        android:textAllCaps="false"
+                        android:textColor="@color/rd_text_primary"
+                        android:textSize="10sp" />
+
+                    <Button
+                        android:id="@+id/btnTypePresetSpec"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="4dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_button_secondary"
+                        android:minWidth="0dp"
+                        android:padding="0dp"
+                        android:text="SPEC"
+                        android:textColor="@color/rd_text_primary"
+                        android:textSize="10sp" />
+
+                    <Button
+                        android:id="@+id/btnTypePresetReset"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="4dp"
+                        android:layout_weight="1.1"
+                        android:background="@drawable/bg_button_secondary"
+                        android:minWidth="0dp"
+                        android:padding="0dp"
+                        android:text="RESET"
+                        android:textColor="@color/rd_accent_cyan"
+                        android:textSize="10sp" />
+                </LinearLayout>
+
+                <ScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="220dp"
+                    android:layout_marginTop="6dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+                            <CheckBox
+                                android:id="@+id/cbTypeByte"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_input"
+                                android:padding="4dp"
+                                android:text="BYTE\n1 Byte • 8-bit int"
+                                android:textColor="@color/rd_text_primary"
+                                android:textSize="10.5sp" />
+                            <CheckBox
+                                android:id="@+id/cbTypeShort"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="4dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_input"
+                                android:padding="4dp"
+                                android:text="SHORT\n2 Bytes • 16-bit int"
+                                android:textColor="@color/rd_text_primary"
+                                android:textSize="10.5sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:orientation="horizontal">
+                            <CheckBox
+                                android:id="@+id/cbTypeFloat16"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_input"
+                                android:padding="4dp"
+                                android:text="FLOAT16\n2 Bytes • Half float"
+                                android:textColor="@color/rd_text_primary"
+                                android:textSize="10.5sp" />
+                            <CheckBox
+                                android:id="@+id/cbTypeInt"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="4dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_input"
+                                android:padding="4dp"
+                                android:text="INT\n4 Bytes • 32-bit int"
+                                android:textColor="@color/rd_text_primary"
+                                android:textSize="10.5sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:orientation="horizontal">
+                            <CheckBox
+                                android:id="@+id/cbTypeLong"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_input"
+                                android:padding="4dp"
+                                android:text="LONG\n8 Bytes • 64-bit int"
+                                android:textColor="@color/rd_text_primary"
+                                android:textSize="10.5sp" />
+                            <CheckBox
+                                android:id="@+id/cbTypeFloat"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="4dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_input"
+                                android:padding="4dp"
+                                android:text="FLOAT\n4 Bytes • Single float"
+                                android:textColor="@color/rd_text_primary"
+                                android:textSize="10.5sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:orientation="horizontal">
+                            <CheckBox
+                                android:id="@+id/cbTypeDouble"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_input"
+                                android:padding="4dp"
+                                android:text="DOUBLE\n8 Bytes • Double float"
+                                android:textColor="@color/rd_text_primary"
+                                android:textSize="10.5sp" />
+                            <CheckBox
+                                android:id="@+id/cbTypeBigDouble"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="4dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_input"
+                                android:padding="4dp"
+                                android:text="BIGDOUBLE\n16 Bytes • Mantissa/Exp"
+                                android:textColor="@color/rd_text_primary"
+                                android:textSize="10.5sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:orientation="horizontal">
+                            <CheckBox
+                                android:id="@+id/cbTypeObscuredInt"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_input"
+                                android:padding="4dp"
+                                android:text="OBSCURED_INT\n8 Bytes • XOR-Pair Int"
+                                android:textColor="@color/rd_text_primary"
+                                android:textSize="10sp" />
+                            <CheckBox
+                                android:id="@+id/cbTypeObscuredFloat"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="4dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_input"
+                                android:padding="4dp"
+                                android:text="OBSCURED_FLOAT\n8 Bytes • XOR-Pair Float"
+                                android:textColor="@color/rd_text_primary"
+                                android:textSize="9.5sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </ScrollView>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="34dp"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/tvTypesSelectedCount"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:fontFamily="monospace"
+                        android:text="1 / 10 selected"
+                        android:textColor="@color/rd_text_secondary"
+                        android:textSize="11sp" />
+
+                    <Button
+                        android:id="@+id/btnTypesCancel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_button_secondary"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="12dp"
+                        android:text="Cancel"
+                        android:textAllCaps="false"
+                        android:textColor="@color/rd_text_secondary"
+                        android:textSize="11.5sp" />
+
+                    <Button
+                        android:id="@+id/btnTypesOk"
+                        android:layout_width="wrap_content"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_btn_cyan_solid"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="16dp"
+                        android:text="OK"
+                        android:textAllCaps="false"
+                        android:textColor="@color/rd_bg_dark"
+                        android:textSize="11.5sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btnSheetClose"
+                android:layout_width="match_parent"
+                android:layout_height="34dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_button_secondary"
+                android:text="Đóng"
+                android:textAllCaps="false"
+                android:textColor="@color/rd_text_secondary"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- Docked Built-in Keyboard Panel (Matches user screenshots: ABC / 123 / HEX) -->
+    <LinearLayout
+        android:id="@+id/builtInKeyboardOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="@drawable/bg_card_glass"
+        android:clickable="true"
+        android:focusable="true"
+        android:orientation="vertical"
+        android:paddingHorizontal="6dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="8dp"
+        android:visibility="gone">
+
+        <!-- Keyboard Top Toolbar: <  >  [ preview | ]  [ABC] [123] [HEX]  v -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:layout_marginBottom="6dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/btnKbCursorLeft"
+                android:layout_width="24dp"
+                android:layout_height="28dp"
+                android:gravity="center"
+                android:text="‹"
+                android:textColor="@color/rd_text_primary"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnKbCursorRight"
+                android:layout_width="24dp"
+                android:layout_height="28dp"
+                android:gravity="center"
+                android:text="›"
+                android:textColor="@color/rd_text_primary"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvKbPreview"
+                android:layout_width="0dp"
+                android:layout_height="26dp"
+                android:layout_marginHorizontal="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_input"
+                android:ellipsize="start"
+                android:fontFamily="monospace"
+                android:gravity="center_vertical"
+                android:maxLines="1"
+                android:paddingHorizontal="8dp"
+                android:text="|"
+                android:textColor="@color/rd_accent_cyan"
+                android:textSize="11.5sp" />
+
+            <Button
+                android:id="@+id/btnKbModeAbc"
+                android:layout_width="36dp"
+                android:layout_height="26dp"
+                android:background="@drawable/bg_button_secondary"
+                android:minWidth="0dp"
+                android:padding="0dp"
+                android:text="ABC"
+                android:textColor="@color/rd_text_secondary"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnKbModeNum"
+                android:layout_width="36dp"
+                android:layout_height="26dp"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/bg_card_selected"
+                android:minWidth="0dp"
+                android:padding="0dp"
+                android:text="123"
+                android:textColor="@color/rd_accent_cyan"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnKbModeHex"
+                android:layout_width="36dp"
+                android:layout_height="26dp"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/bg_button_secondary"
+                android:minWidth="0dp"
+                android:padding="0dp"
+                android:text="HEX"
+                android:textColor="@color/rd_text_secondary"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnKbHide"
+                android:layout_width="26dp"
+                android:layout_height="28dp"
+                android:layout_marginStart="2dp"
+                android:gravity="center"
+                android:text="⌄"
+                android:textColor="@color/rd_accent_cyan"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Dynamic Key Rows Container -->
+        <LinearLayout
+            android:id="@+id/kbKeysContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+    </LinearLayout>
+</FrameLayout>

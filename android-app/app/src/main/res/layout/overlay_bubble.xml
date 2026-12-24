@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/bubbleWrapper"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <!-- Nút nổi trung tâm -->
+    <FrameLayout
+        android:id="@+id/bubbleRoot"
+        android:layout_width="68dp"
+        android:layout_height="68dp"
+        android:background="@drawable/bg_floating_bubble"
+        android:elevation="8dp">
+
+        <ImageView
+            android:id="@+id/bubbleLogo"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_gravity="center"
+            android:contentDescription="@string/app_name"
+            android:src="@drawable/ic_rd_logo" />
+
+        <TextView
+            android:id="@+id/tvBubbleSpeedBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|center_horizontal"
+            android:layout_marginTop="2dp"
+            android:background="@drawable/bg_speed_preset_active"
+            android:fontFamily="monospace"
+            android:paddingHorizontal="5dp"
+            android:paddingVertical="1dp"
+            android:text="1x"
+            android:textColor="@color/rd_bg_dark"
+            android:textSize="9sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <View
+            android:id="@+id/bubbleStatusDot"
+            android:layout_width="13dp"
+            android:layout_height="13dp"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="5dp"
+            android:background="@drawable/bg_floating_bubble" />
+    </FrameLayout>
+
+    <!-- Mini Speed HUD cạnh nút nổi -->
+    <LinearLayout
+        android:id="@+id/layoutBubbleMiniSpeed"
+        android:layout_width="wrap_content"
+        android:layout_height="36dp"
+        android:layout_marginStart="6dp"
+        android:background="@drawable/bg_speed_mini_hud"
+        android:elevation="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="4dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/btnMiniSpeedDown"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:gravity="center"
+            android:text="◀"
+            android:textColor="@color/rd_accent_cyan"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvMiniSpeedValue"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:fontFamily="monospace"
+            android:gravity="center"
+            android:minWidth="40dp"
+            android:paddingHorizontal="4dp"
+            android:text="1x"
+            android:textColor="@color/rd_accent_emerald"
+            android:textSize="11.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btnMiniSpeedUp"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:gravity="center"
+            android:text="▶"
+            android:textColor="@color/rd_accent_cyan"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btnMiniSpeedReset"
+            android:layout_width="26dp"
+            android:layout_height="28dp"
+            android:gravity="center"
+            android:text="1x"
+            android:textColor="@color/rd_accent_amber"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Nút Giữ để bật nhanh Speed (buông tay tự về 1x) cạnh nút nổi -->
+    <LinearLayout
+        android:id="@+id/layoutBubbleMiniHold"
+        android:layout_width="wrap_content"
+        android:layout_height="36dp"
+        android:layout_marginStart="6dp"
+        android:background="@drawable/bg_speed_jump_hud"
+        android:elevation="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="5dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/btnMiniHoldTurbo"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:fontFamily="monospace"
+            android:gravity="center"
+            android:minWidth="32dp"
+            android:paddingHorizontal="6dp"
+            android:text="⚡"
+            android:textColor="@color/rd_accent_red"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+</LinearLayout>

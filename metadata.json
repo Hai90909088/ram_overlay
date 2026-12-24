@@ -1,0 +1,4 @@
+{
+  "name": "RamDaemon Overlay",
+  "description": "Lightweight memory editing and runtime inspection tool with floating overlay UI and native C daemon workbench."
+}

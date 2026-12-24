@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RamDaemon Overlay</string>
+    <string name="notif_channel_name">RamDaemon Nút Nổi</string>
+    <string name="notif_title">RamDaemon Overlay đang chạy</string>
+    <string name="notif_body">Nhấn nút nổi trên màn hình để mở menu quét/đóng băng RAM</string>
+</resources>

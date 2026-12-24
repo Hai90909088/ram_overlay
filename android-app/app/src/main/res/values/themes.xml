@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.RamDaemonOverlay" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/rd_accent_cyan</item>
+        <item name="colorOnPrimary">@color/rd_bg_dark</item>
+        <item name="colorSecondary">@color/rd_accent_emerald</item>
+        <item name="android:windowBackground">@color/rd_bg_dark</item>
+        <item name="android:statusBarColor">@color/rd_bg_dark</item>
+        <item name="android:navigationBarColor">@color/rd_bg_dark</item>
+    </style>
+</resources>

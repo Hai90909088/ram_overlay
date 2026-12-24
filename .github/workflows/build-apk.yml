@@ -1,0 +1,210 @@
+name: Build & Release RamDaemon Overlay APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'Build variant (release with R8 enabled by default)'
+        required: true
+        default: 'release'
+        type: choice
+        options:
+          - release
+          - debug
+          - both
+  push:
+    tags:
+      - 'v*'
+
+env:
+  ANDROID_SDK_DIR: /usr/local/lib/android/sdk
+  NDK_VERSION: 26.3.11579264
+  CMAKE_VERSION: 3.22.1
+  COMPILE_SDK: 34
+  BUILD_TOOLS_VERSION: 34.0.0
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Resolve Android SDK root
+        id: sdk_env
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_DIR}"
+          mkdir -p "$SDK_ROOT"
+          echo "sdk_root=$SDK_ROOT" >> "$GITHUB_OUTPUT"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+
+      - name: Cache Android NDK, CMake & SDK packages
+        id: cache_sdk
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ steps.sdk_env.outputs.sdk_root }}/ndk/${{ env.NDK_VERSION }}
+            ${{ steps.sdk_env.outputs.sdk_root }}/cmake/${{ env.CMAKE_VERSION }}
+            ${{ steps.sdk_env.outputs.sdk_root }}/platforms/android-${{ env.COMPILE_SDK }}
+            ${{ steps.sdk_env.outputs.sdk_root }}/build-tools/${{ env.BUILD_TOOLS_VERSION }}
+            ${{ steps.sdk_env.outputs.sdk_root }}/licenses
+          key: android-sdk-${{ runner.os }}-api${{ env.COMPILE_SDK }}-bt${{ env.BUILD_TOOLS_VERSION }}-ndk${{ env.NDK_VERSION }}-cmake${{ env.CMAKE_VERSION }}-v1
+
+      - name: Install Android NDK & CMake (if not cached)
+        run: |
+          SDK_ROOT="${{ steps.sdk_env.outputs.sdk_root }}"
+          MISSING=()
+          [ -d "$SDK_ROOT/platforms/android-$COMPILE_SDK" ] || MISSING+=("platforms;android-$COMPILE_SDK")
+          [ -d "$SDK_ROOT/build-tools/$BUILD_TOOLS_VERSION" ] || MISSING+=("build-tools;$BUILD_TOOLS_VERSION")
+          [ -d "$SDK_ROOT/ndk/$NDK_VERSION" ] || MISSING+=("ndk;$NDK_VERSION")
+          [ -d "$SDK_ROOT/cmake/$CMAKE_VERSION" ] || MISSING+=("cmake;$CMAKE_VERSION")
+
+          if [ "${#MISSING[@]}" -eq 0 ]; then
+            echo "All Android SDK/NDK/CMake packages restored from cache — skipping download."
+            exit 0
+          fi
+
+          SDKMANAGER="$(find "$SDK_ROOT" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "Downloading Android cmdline-tools..."
+            curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdline-tools.zip
+            mkdir -p "$SDK_ROOT/cmdline-tools"
+            unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-unpack
+            rm -rf "$SDK_ROOT/cmdline-tools/latest"
+            mv /tmp/cmdline-unpack/cmdline-tools "$SDK_ROOT/cmdline-tools/latest"
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          echo "Installing missing SDK packages: ${MISSING[*]}"
+          (yes || true) | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "${MISSING[@]}"
+
+      - name: Set up Gradle (with automatic dependency & build cache)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+          cache-read-only: false
+          gradle-home-cache-cleanup: true
+
+      - name: Cache native CMake/NDK build (.cxx)
+        uses: actions/cache@v4
+        with:
+          path: |
+            android-app/app/.cxx
+            android-app/app/build/intermediates/cxx
+          key: native-cxx-${{ runner.os }}-${{ inputs.build_type || 'release' }}-${{ hashFiles('src/**', 'android-app/app/src/main/cpp/CMakeLists.txt') }}
+          restore-keys: |
+            native-cxx-${{ runner.os }}-${{ inputs.build_type || 'release' }}-
+            native-cxx-${{ runner.os }}-
+
+      - name: Prepare Release Keystore
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_type == 'release' || inputs.build_type == 'both' }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 || secrets.RELEASE_KEYSTORE_BASE64 || secrets.SIGNING_KEY || secrets.ANDROID_KEYSTORE_BASE64 || secrets.KEYSTORE || secrets.KEYSTORE_FILE }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || secrets.RELEASE_KEYSTORE_PASSWORD || secrets.KEY_STORE_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD || secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS || secrets.RELEASE_KEY_ALIAS || secrets.ALIAS || secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || secrets.RELEASE_KEY_PASSWORD || secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          # Fallback key password to keystore password if omitted
+          if [ -z "$KEY_PASSWORD" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            KEY_PASSWORD="$KEYSTORE_PASSWORD"
+          fi
+
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::warning::Keystore secrets not fully populated. Checked KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD. Release APK will use debug signing."
+            exit 0
+          fi
+
+          KS_PATH="/tmp/ramdaemon-release.jks"
+          CLEANED_B64="$(printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ')"
+          if ! printf '%s' "$CLEANED_B64" | base64 -d > "$KS_PATH" 2>/dev/null; then
+            printf '%s' "$CLEANED_B64" | base64 --decode > "$KS_PATH"
+          fi
+
+          if [ ! -s "$KS_PATH" ]; then
+            echo "::error::Failed to decode keystore file from base64 secret."
+            exit 1
+          fi
+
+          echo "Validating keystore with keytool..."
+          if ! keytool -list -keystore "$KS_PATH" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null 2>&1; then
+            echo "::warning::Could not verify alias '$KEY_ALIAS'. Listing all aliases in the keystore:"
+            keytool -list -keystore "$KS_PATH" -storepass "$KEYSTORE_PASSWORD" || true
+          else
+            echo "Keystore and alias '$KEY_ALIAS' verified successfully."
+          fi
+
+          echo "ANDROID_KEYSTORE_PATH=$KS_PATH" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Build APK
+        working-directory: android-app
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ env.ANDROID_KEYSTORE_PATH }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ env.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ env.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ env.ANDROID_KEY_PASSWORD }}
+        run: |
+          BUILD_TYPE="${{ inputs.build_type }}"
+          [ -z "$BUILD_TYPE" ] && BUILD_TYPE="release"
+
+          TASKS=()
+          if [ "$BUILD_TYPE" = "debug" ] || [ "$BUILD_TYPE" = "both" ]; then
+            TASKS+=(assembleDebug)
+          fi
+          if [ "$BUILD_TYPE" = "release" ] || [ "$BUILD_TYPE" = "both" ]; then
+            TASKS+=(assembleRelease)
+          fi
+          gradle "${TASKS[@]}" --build-cache --parallel --no-daemon --stacktrace
+
+      - name: Prepare APK Assets & Verify Signatures
+        run: |
+          mkdir -p /tmp/release-out
+          if [ -f android-app/app/build/outputs/apk/debug/app-debug.apk ]; then
+            cp android-app/app/build/outputs/apk/debug/app-debug.apk /tmp/release-out/RamDaemon-Overlay-debug.apk
+          fi
+          if [ -f android-app/app/build/outputs/apk/release/app-release.apk ]; then
+            cp android-app/app/build/outputs/apk/release/app-release.apk /tmp/release-out/RamDaemon-Overlay-release.apk
+          fi
+
+          APKSIGNER="$(find "${{ steps.sdk_env.outputs.sdk_root }}/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -n 1 || true)"
+          for apk in /tmp/release-out/*.apk; do
+            [ -f "$apk" ] || continue
+            echo "=================================================="
+            echo "Verifying signature for $(basename "$apk")"
+            if [ -n "$APKSIGNER" ] && [ -x "$APKSIGNER" ]; then
+              "$APKSIGNER" verify --verbose "$apk" || true
+            else
+              echo "apksigner not found, skipping signature dump."
+            fi
+            echo "=================================================="
+          done
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ramdaemon-overlay-apk
+          path: |
+            /tmp/release-out/*.apk
+            android-app/app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: ignore
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v2.0.{0}', github.run_number) }}
+          name: RamDaemon Overlay ${{ github.ref_type == 'tag' && github.ref_name || format('v2.0.{0}', github.run_number) }}
+          generate_release_notes: true
+          make_latest: true
+          files: /tmp/release-out/*.apk

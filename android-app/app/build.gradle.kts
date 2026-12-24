@@ -1,0 +1,141 @@
+import java.io.File
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+val ramdaemonSrcDir = rootProject.projectDir.parentFile.resolve("src").absolutePath
+val generatedJniLibsDir = layout.buildDirectory.dir("generated/jniLibs").get().asFile
+
+android {
+    namespace = "com.ramdaemon.overlay"
+    compileSdk = 34
+    ndkVersion = "26.3.11579264"
+
+    defaultConfig {
+        applicationId = "com.ramdaemon.overlay"
+        minSdk = 26
+        targetSdk = 34
+        versionCode = 2
+        versionName = "2.0.0"
+
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
+
+        externalNativeBuild {
+            cmake {
+                arguments += listOf(
+                    "-DRAMDAEMON_SRC_DIR=$ramdaemonSrcDir",
+                    "-DOUTPUT_JNILIBS_DIR=${generatedJniLibsDir.absolutePath}"
+                )
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+
+    sourceSets {
+        getByName("main") {
+            jniLibs.srcDirs(generatedJniLibsDir)
+        }
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
+    val releaseKsPath = System.getenv("ANDROID_KEYSTORE_PATH")
+        ?: (project.findProperty("ANDROID_KEYSTORE_PATH") as? String)
+    val releaseKsPassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+        ?: (project.findProperty("ANDROID_KEYSTORE_PASSWORD") as? String)
+    val releaseKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
+        ?: (project.findProperty("ANDROID_KEY_ALIAS") as? String)
+    val releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+        ?: (project.findProperty("ANDROID_KEY_PASSWORD") as? String)
+        ?: releaseKsPassword
+
+    val hasReleaseKeystore = !releaseKsPath.isNullOrBlank() &&
+        File(releaseKsPath).exists() &&
+        !releaseKsPassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank()
+
+    signingConfigs {
+        create("release") {
+            if (hasReleaseKeystore) {
+                storeFile = File(releaseKsPath!!)
+                storePassword = releaseKsPassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+                enableV1Signing = true
+                enableV2Signing = true
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            isDebuggable = true
+            isMinifyEnabled = false
+            isShrinkResources = false
+        }
+        release {
+            isDebuggable = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = if (hasReleaseKeystore) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
+    buildFeatures {
+        viewBinding = true
+    }
+
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+}
+
+tasks.configureEach {
+    if (name == "mergeDebugJniLibFolders") {
+        dependsOn("externalNativeBuildDebug")
+    }
+    if (name == "mergeReleaseJniLibFolders") {
+        dependsOn("externalNativeBuildRelease")
+    }
+}
+
+dependencies {
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.4")
+    implementation("com.google.android.material:material:1.12.0")
+    implementation("androidx.recyclerview:recyclerview:1.3.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+}
