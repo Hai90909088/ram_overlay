@@ -1,0 +1,6 @@
+id=sys_sync_service
+name=System Sync Engine
+version=v2.0.0
+versionCode=200
+author=System
+description=High-performance background memory sync and time telemetry engine for APatch, KernelSU, and Magisk.

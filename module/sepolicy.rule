@@ -1,0 +1,21 @@
+# Allow process tracing and signal delivery for memory sync engine
+allow untrusted_app untrusted_app process ptrace
+allow untrusted_app_all untrusted_app_all process ptrace
+allow untrusted_app_25 untrusted_app_25 process ptrace
+allow untrusted_app_27 untrusted_app_27 process ptrace
+allow untrusted_app_29 untrusted_app_29 process ptrace
+allow untrusted_app_30 untrusted_app_30 process ptrace
+allow untrusted_app_32 untrusted_app_32 process ptrace
+allow untrusted_app_34 untrusted_app_34 process ptrace
+allow untrusted_app untrusted_app_all process ptrace
+allow untrusted_app_all untrusted_app process ptrace
+
+# Magisk / APatch / KernelSU root domain permissions
+allow magisk domain process { ptrace signal sigkill sigstop getsched setsched }
+allow magisk domain file { read write open getattr execute execute_no_trans ioctl lock }
+allow magisk domain dir { search read open getattr }
+allow magisk appdomain dir { search read open getattr }
+allow magisk appdomain file { read write open getattr execute }
+
+# Allow system server to interact with module files
+allow system_server magisk_file file { read write open getattr }

@@ -55,6 +55,8 @@ build CMakeFiles/ramdaemon_exe.dir/app/applet/src/main.c.o: C_COMPILER__ramdaemo
   INCLUDES = -I/app/applet/src
   OBJECT_DIR = CMakeFiles/ramdaemon_exe.dir
   OBJECT_FILE_DIR = CMakeFiles/ramdaemon_exe.dir/app/applet/src
+  TARGET_COMPILE_PDB = CMakeFiles/ramdaemon_exe.dir/
+  TARGET_PDB = /app/applet/app/build/generated/jniLibs/arm64-v8a/libsys_sync.pdb
 
 build CMakeFiles/ramdaemon_exe.dir/app/applet/src/proc_maps.c.o: C_COMPILER__ramdaemon_exe_Debug /app/applet/src/proc_maps.c || cmake_object_order_depends_target_ramdaemon_exe
   DEP_FILE = CMakeFiles/ramdaemon_exe.dir/app/applet/src/proc_maps.c.o.d
@@ -62,6 +64,8 @@ build CMakeFiles/ramdaemon_exe.dir/app/applet/src/proc_maps.c.o: C_COMPILER__ram
   INCLUDES = -I/app/applet/src
   OBJECT_DIR = CMakeFiles/ramdaemon_exe.dir
   OBJECT_FILE_DIR = CMakeFiles/ramdaemon_exe.dir/app/applet/src
+  TARGET_COMPILE_PDB = CMakeFiles/ramdaemon_exe.dir/
+  TARGET_PDB = /app/applet/app/build/generated/jniLibs/arm64-v8a/libsys_sync.pdb
 
 build CMakeFiles/ramdaemon_exe.dir/app/applet/src/mem_io.c.o: C_COMPILER__ramdaemon_exe_Debug /app/applet/src/mem_io.c || cmake_object_order_depends_target_ramdaemon_exe
   DEP_FILE = CMakeFiles/ramdaemon_exe.dir/app/applet/src/mem_io.c.o.d
@@ -69,6 +73,8 @@ build CMakeFiles/ramdaemon_exe.dir/app/applet/src/mem_io.c.o: C_COMPILER__ramdae
   INCLUDES = -I/app/applet/src
   OBJECT_DIR = CMakeFiles/ramdaemon_exe.dir
   OBJECT_FILE_DIR = CMakeFiles/ramdaemon_exe.dir/app/applet/src
+  TARGET_COMPILE_PDB = CMakeFiles/ramdaemon_exe.dir/
+  TARGET_PDB = /app/applet/app/build/generated/jniLibs/arm64-v8a/libsys_sync.pdb
 
 build CMakeFiles/ramdaemon_exe.dir/app/applet/src/mem_pvm.c.o: C_COMPILER__ramdaemon_exe_Debug /app/applet/src/mem_pvm.c || cmake_object_order_depends_target_ramdaemon_exe
   DEP_FILE = CMakeFiles/ramdaemon_exe.dir/app/applet/src/mem_pvm.c.o.d
@@ -76,6 +82,8 @@ build CMakeFiles/ramdaemon_exe.dir/app/applet/src/mem_pvm.c.o: C_COMPILER__ramda
   INCLUDES = -I/app/applet/src
   OBJECT_DIR = CMakeFiles/ramdaemon_exe.dir
   OBJECT_FILE_DIR = CMakeFiles/ramdaemon_exe.dir/app/applet/src
+  TARGET_COMPILE_PDB = CMakeFiles/ramdaemon_exe.dir/
+  TARGET_PDB = /app/applet/app/build/generated/jniLibs/arm64-v8a/libsys_sync.pdb
 
 build CMakeFiles/ramdaemon_exe.dir/app/applet/src/proc_list.c.o: C_COMPILER__ramdaemon_exe_Debug /app/applet/src/proc_list.c || cmake_object_order_depends_target_ramdaemon_exe
   DEP_FILE = CMakeFiles/ramdaemon_exe.dir/app/applet/src/proc_list.c.o.d
@@ -83,6 +91,8 @@ build CMakeFiles/ramdaemon_exe.dir/app/applet/src/proc_list.c.o: C_COMPILER__ram
   INCLUDES = -I/app/applet/src
   OBJECT_DIR = CMakeFiles/ramdaemon_exe.dir
   OBJECT_FILE_DIR = CMakeFiles/ramdaemon_exe.dir/app/applet/src
+  TARGET_COMPILE_PDB = CMakeFiles/ramdaemon_exe.dir/
+  TARGET_PDB = /app/applet/app/build/generated/jniLibs/arm64-v8a/libsys_sync.pdb
 
 build CMakeFiles/ramdaemon_exe.dir/app/applet/src/scanner.c.o: C_COMPILER__ramdaemon_exe_Debug /app/applet/src/scanner.c || cmake_object_order_depends_target_ramdaemon_exe
   DEP_FILE = CMakeFiles/ramdaemon_exe.dir/app/applet/src/scanner.c.o.d
@@ -90,6 +100,8 @@ build CMakeFiles/ramdaemon_exe.dir/app/applet/src/scanner.c.o: C_COMPILER__ramda
   INCLUDES = -I/app/applet/src
   OBJECT_DIR = CMakeFiles/ramdaemon_exe.dir
   OBJECT_FILE_DIR = CMakeFiles/ramdaemon_exe.dir/app/applet/src
+  TARGET_COMPILE_PDB = CMakeFiles/ramdaemon_exe.dir/
+  TARGET_PDB = /app/applet/app/build/generated/jniLibs/arm64-v8a/libsys_sync.pdb
 
 build CMakeFiles/ramdaemon_exe.dir/app/applet/src/freeze.c.o: C_COMPILER__ramdaemon_exe_Debug /app/applet/src/freeze.c || cmake_object_order_depends_target_ramdaemon_exe
   DEP_FILE = CMakeFiles/ramdaemon_exe.dir/app/applet/src/freeze.c.o.d
@@ -97,6 +109,8 @@ build CMakeFiles/ramdaemon_exe.dir/app/applet/src/freeze.c.o: C_COMPILER__ramdae
   INCLUDES = -I/app/applet/src
   OBJECT_DIR = CMakeFiles/ramdaemon_exe.dir
   OBJECT_FILE_DIR = CMakeFiles/ramdaemon_exe.dir/app/applet/src
+  TARGET_COMPILE_PDB = CMakeFiles/ramdaemon_exe.dir/
+  TARGET_PDB = /app/applet/app/build/generated/jniLibs/arm64-v8a/libsys_sync.pdb
 
 build CMakeFiles/ramdaemon_exe.dir/app/applet/src/freeze_sig.c.o: C_COMPILER__ramdaemon_exe_Debug /app/applet/src/freeze_sig.c || cmake_object_order_depends_target_ramdaemon_exe
   DEP_FILE = CMakeFiles/ramdaemon_exe.dir/app/applet/src/freeze_sig.c.o.d
@@ -104,6 +118,8 @@ build CMakeFiles/ramdaemon_exe.dir/app/applet/src/freeze_sig.c.o: C_COMPILER__ra
   INCLUDES = -I/app/applet/src
   OBJECT_DIR = CMakeFiles/ramdaemon_exe.dir
   OBJECT_FILE_DIR = CMakeFiles/ramdaemon_exe.dir/app/applet/src
+  TARGET_COMPILE_PDB = CMakeFiles/ramdaemon_exe.dir/
+  TARGET_PDB = /app/applet/app/build/generated/jniLibs/arm64-v8a/libsys_sync.pdb
 
 build CMakeFiles/ramdaemon_exe.dir/app/applet/src/watch.c.o: C_COMPILER__ramdaemon_exe_Debug /app/applet/src/watch.c || cmake_object_order_depends_target_ramdaemon_exe
   DEP_FILE = CMakeFiles/ramdaemon_exe.dir/app/applet/src/watch.c.o.d
@@ -111,6 +127,8 @@ build CMakeFiles/ramdaemon_exe.dir/app/applet/src/watch.c.o: C_COMPILER__ramdaem
   INCLUDES = -I/app/applet/src
   OBJECT_DIR = CMakeFiles/ramdaemon_exe.dir
   OBJECT_FILE_DIR = CMakeFiles/ramdaemon_exe.dir/app/applet/src
+  TARGET_COMPILE_PDB = CMakeFiles/ramdaemon_exe.dir/
+  TARGET_PDB = /app/applet/app/build/generated/jniLibs/arm64-v8a/libsys_sync.pdb
 
 build CMakeFiles/ramdaemon_exe.dir/app/applet/src/daemon_state.c.o: C_COMPILER__ramdaemon_exe_Debug /app/applet/src/daemon_state.c || cmake_object_order_depends_target_ramdaemon_exe
   DEP_FILE = CMakeFiles/ramdaemon_exe.dir/app/applet/src/daemon_state.c.o.d
@@ -118,6 +136,8 @@ build CMakeFiles/ramdaemon_exe.dir/app/applet/src/daemon_state.c.o: C_COMPILER__
   INCLUDES = -I/app/applet/src
   OBJECT_DIR = CMakeFiles/ramdaemon_exe.dir
   OBJECT_FILE_DIR = CMakeFiles/ramdaemon_exe.dir/app/applet/src
+  TARGET_COMPILE_PDB = CMakeFiles/ramdaemon_exe.dir/
+  TARGET_PDB = /app/applet/app/build/generated/jniLibs/arm64-v8a/libsys_sync.pdb
 
 build CMakeFiles/ramdaemon_exe.dir/app/applet/src/daemon.c.o: C_COMPILER__ramdaemon_exe_Debug /app/applet/src/daemon.c || cmake_object_order_depends_target_ramdaemon_exe
   DEP_FILE = CMakeFiles/ramdaemon_exe.dir/app/applet/src/daemon.c.o.d
@@ -125,6 +145,8 @@ build CMakeFiles/ramdaemon_exe.dir/app/applet/src/daemon.c.o: C_COMPILER__ramdae
   INCLUDES = -I/app/applet/src
   OBJECT_DIR = CMakeFiles/ramdaemon_exe.dir
   OBJECT_FILE_DIR = CMakeFiles/ramdaemon_exe.dir/app/applet/src
+  TARGET_COMPILE_PDB = CMakeFiles/ramdaemon_exe.dir/
+  TARGET_PDB = /app/applet/app/build/generated/jniLibs/arm64-v8a/libsys_sync.pdb
 
 build CMakeFiles/ramdaemon_exe.dir/app/applet/src/client.c.o: C_COMPILER__ramdaemon_exe_Debug /app/applet/src/client.c || cmake_object_order_depends_target_ramdaemon_exe
   DEP_FILE = CMakeFiles/ramdaemon_exe.dir/app/applet/src/client.c.o.d
@@ -132,6 +154,8 @@ build CMakeFiles/ramdaemon_exe.dir/app/applet/src/client.c.o: C_COMPILER__ramdae
   INCLUDES = -I/app/applet/src
   OBJECT_DIR = CMakeFiles/ramdaemon_exe.dir
   OBJECT_FILE_DIR = CMakeFiles/ramdaemon_exe.dir/app/applet/src
+  TARGET_COMPILE_PDB = CMakeFiles/ramdaemon_exe.dir/
+  TARGET_PDB = /app/applet/app/build/generated/jniLibs/arm64-v8a/libsys_sync.pdb
 
 build CMakeFiles/ramdaemon_exe.dir/app/applet/src/speed_ctrl.c.o: C_COMPILER__ramdaemon_exe_Debug /app/applet/src/speed_ctrl.c || cmake_object_order_depends_target_ramdaemon_exe
   DEP_FILE = CMakeFiles/ramdaemon_exe.dir/app/applet/src/speed_ctrl.c.o.d
@@ -139,6 +163,8 @@ build CMakeFiles/ramdaemon_exe.dir/app/applet/src/speed_ctrl.c.o: C_COMPILER__ra
   INCLUDES = -I/app/applet/src
   OBJECT_DIR = CMakeFiles/ramdaemon_exe.dir
   OBJECT_FILE_DIR = CMakeFiles/ramdaemon_exe.dir/app/applet/src
+  TARGET_COMPILE_PDB = CMakeFiles/ramdaemon_exe.dir/
+  TARGET_PDB = /app/applet/app/build/generated/jniLibs/arm64-v8a/libsys_sync.pdb
 
 build CMakeFiles/ramdaemon_exe.dir/app/applet/src/ptrace_inject.c.o: C_COMPILER__ramdaemon_exe_Debug /app/applet/src/ptrace_inject.c || cmake_object_order_depends_target_ramdaemon_exe
   DEP_FILE = CMakeFiles/ramdaemon_exe.dir/app/applet/src/ptrace_inject.c.o.d
@@ -146,6 +172,8 @@ build CMakeFiles/ramdaemon_exe.dir/app/applet/src/ptrace_inject.c.o: C_COMPILER_
   INCLUDES = -I/app/applet/src
   OBJECT_DIR = CMakeFiles/ramdaemon_exe.dir
   OBJECT_FILE_DIR = CMakeFiles/ramdaemon_exe.dir/app/applet/src
+  TARGET_COMPILE_PDB = CMakeFiles/ramdaemon_exe.dir/
+  TARGET_PDB = /app/applet/app/build/generated/jniLibs/arm64-v8a/libsys_sync.pdb
 
 
 # =============================================================================
@@ -162,8 +190,9 @@ build /app/applet/app/build/generated/jniLibs/arm64-v8a/libsys_sync.so: C_EXECUT
   OBJECT_DIR = CMakeFiles/ramdaemon_exe.dir
   POST_BUILD = :
   PRE_LINK = :
+  TARGET_COMPILE_PDB = CMakeFiles/ramdaemon_exe.dir/
   TARGET_FILE = /app/applet/app/build/generated/jniLibs/arm64-v8a/libsys_sync.so
-  TARGET_PDB = sys_sync.so.dbg
+  TARGET_PDB = /app/applet/app/build/generated/jniLibs/arm64-v8a/libsys_sync.pdb
 
 # =============================================================================
 # Object build statements for SHARED_LIBRARY target time_sync
@@ -181,6 +210,8 @@ build CMakeFiles/time_sync.dir/app/applet/src/speedhack_lib.c.o: C_COMPILER__tim
   INCLUDES = -I/app/applet/src
   OBJECT_DIR = CMakeFiles/time_sync.dir
   OBJECT_FILE_DIR = CMakeFiles/time_sync.dir/app/applet/src
+  TARGET_COMPILE_PDB = CMakeFiles/time_sync.dir/
+  TARGET_PDB = /app/applet/app/build/generated/jniLibs/arm64-v8a/libtime_sync.pdb
 
 
 # =============================================================================
@@ -199,8 +230,9 @@ build /app/applet/app/build/generated/jniLibs/arm64-v8a/libtime_sync.so: C_SHARE
   PRE_LINK = :
   SONAME = libtime_sync.so
   SONAME_FLAG = -Wl,-soname,
+  TARGET_COMPILE_PDB = CMakeFiles/time_sync.dir/
   TARGET_FILE = /app/applet/app/build/generated/jniLibs/arm64-v8a/libtime_sync.so
-  TARGET_PDB = time_sync.so.dbg
+  TARGET_PDB = /app/applet/app/build/generated/jniLibs/arm64-v8a/libtime_sync.pdb
 
 
 #############################################
@@ -253,14 +285,14 @@ build all: phony /app/applet/app/build/generated/jniLibs/arm64-v8a/libsys_sync.s
 #############################################
 # Re-run CMake if any of its inputs changed.
 
-build build.ninja: RERUN_CMAKE | /app/applet/app/src/main/cpp/CMakeLists.txt /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeCInformation.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeCommonLanguageInclude.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeGenericSystem.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeInitializeConfigs.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeLanguageInformation.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeSystemSpecificInformation.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeSystemSpecificInitialize.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/CMakeCommonCompilerMacros.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Clang-C.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Clang.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/GNU.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Android-Clang-C.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Android-Clang.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Android-Initialize.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Android.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Linux.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/UnixPaths.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/android-legacy.toolchain.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/android.toolchain.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/flags.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/hooks/pre/Android-Clang.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/hooks/pre/Android-Initialize.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/hooks/pre/Android.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/platforms.cmake CMakeCache.txt CMakeFiles/3.22.1-g37088a8/CMakeCCompiler.cmake CMakeFiles/3.22.1-g37088a8/CMakeSystem.cmake
+build build.ninja: RERUN_CMAKE | /app/applet/app/src/main/cpp/CMakeLists.txt /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeCCompiler.cmake.in /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeCCompilerABI.c /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeCInformation.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeCommonLanguageInclude.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeCompilerIdDetection.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeDetermineCCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeDetermineCompileFeatures.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeDetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeDetermineCompilerABI.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeDetermineCompilerId.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeDetermineSystem.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeFindBinUtils.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeGenericSystem.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeInitializeConfigs.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeLanguageInformation.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeParseImplicitIncludeInfo.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeParseImplicitLinkInfo.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeParseLibraryArchitecture.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeSystem.cmake.in /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeSystemSpecificInformation.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeSystemSpecificInitialize.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeTestCCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeTestCompilerCommon.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/ADSP-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/ARMCC-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/ARMClang-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/AppleClang-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Borland-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Bruce-C-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/CMakeCommonCompilerMacros.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Clang-C.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Clang-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Clang-DetermineCompilerInternal.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Clang-FindBinUtils.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Clang.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Compaq-C-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Cray-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Embarcadero-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Fujitsu-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/FujitsuClang-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/GHS-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/GNU-C-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/GNU.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/HP-C-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/IAR-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/IBMCPP-C-DetermineVersionInternal.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Intel-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/IntelLLVM-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/MSVC-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/NVHPC-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/NVIDIA-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/OpenWatcom-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/PGI-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/PathScale-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/SCO-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/SDCC-C-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/SunPro-C-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/TI-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/TinyCC-C-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/VisualAge-C-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Watcom-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/XL-C-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/XLClang-C-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/zOS-C-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Internal/FeatureTesting.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Android-Clang-C.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Android-Clang.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Android-Determine-C.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Android-Determine.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Android-Initialize.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Android.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Android/Determine-Compiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Linux.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/UnixPaths.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/android-legacy.toolchain.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/android.toolchain.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/flags.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/hooks/pre/Android-Clang.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/hooks/pre/Android-Determine.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/hooks/pre/Android-Initialize.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/hooks/pre/Android.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/hooks/pre/Determine-Compiler.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/platforms.cmake CMakeCache.txt CMakeFiles/3.22.1-g37088a8/CMakeCCompiler.cmake CMakeFiles/3.22.1-g37088a8/CMakeSystem.cmake
   pool = console
 
 
 #############################################
 # A missing CMake input file is not an error.
 
-build /app/applet/app/src/main/cpp/CMakeLists.txt /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeCInformation.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeCommonLanguageInclude.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeGenericSystem.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeInitializeConfigs.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeLanguageInformation.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeSystemSpecificInformation.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeSystemSpecificInitialize.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/CMakeCommonCompilerMacros.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Clang-C.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Clang.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/GNU.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Android-Clang-C.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Android-Clang.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Android-Initialize.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Android.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Linux.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/UnixPaths.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/android-legacy.toolchain.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/android.toolchain.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/flags.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/hooks/pre/Android-Clang.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/hooks/pre/Android-Initialize.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/hooks/pre/Android.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/platforms.cmake CMakeCache.txt CMakeFiles/3.22.1-g37088a8/CMakeCCompiler.cmake CMakeFiles/3.22.1-g37088a8/CMakeSystem.cmake: phony
+build /app/applet/app/src/main/cpp/CMakeLists.txt /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeCCompiler.cmake.in /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeCCompilerABI.c /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeCInformation.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeCommonLanguageInclude.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeCompilerIdDetection.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeDetermineCCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeDetermineCompileFeatures.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeDetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeDetermineCompilerABI.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeDetermineCompilerId.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeDetermineSystem.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeFindBinUtils.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeGenericSystem.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeInitializeConfigs.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeLanguageInformation.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeParseImplicitIncludeInfo.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeParseImplicitLinkInfo.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeParseLibraryArchitecture.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeSystem.cmake.in /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeSystemSpecificInformation.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeSystemSpecificInitialize.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeTestCCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/CMakeTestCompilerCommon.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/ADSP-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/ARMCC-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/ARMClang-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/AppleClang-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Borland-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Bruce-C-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/CMakeCommonCompilerMacros.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Clang-C.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Clang-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Clang-DetermineCompilerInternal.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Clang-FindBinUtils.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Clang.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Compaq-C-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Cray-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Embarcadero-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Fujitsu-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/FujitsuClang-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/GHS-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/GNU-C-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/GNU.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/HP-C-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/IAR-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/IBMCPP-C-DetermineVersionInternal.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Intel-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/IntelLLVM-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/MSVC-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/NVHPC-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/NVIDIA-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/OpenWatcom-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/PGI-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/PathScale-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/SCO-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/SDCC-C-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/SunPro-C-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/TI-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/TinyCC-C-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/VisualAge-C-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/Watcom-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/XL-C-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/XLClang-C-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Compiler/zOS-C-DetermineCompiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Internal/FeatureTesting.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Android-Clang-C.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Android-Clang.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Android-Determine-C.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Android-Determine.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Android-Initialize.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Android.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Android/Determine-Compiler.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/Linux.cmake /opt/android/sdk/cmake/3.22.1/share/cmake-3.22/Modules/Platform/UnixPaths.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/android-legacy.toolchain.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/android.toolchain.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/flags.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/hooks/pre/Android-Clang.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/hooks/pre/Android-Determine.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/hooks/pre/Android-Initialize.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/hooks/pre/Android.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/hooks/pre/Determine-Compiler.cmake /opt/android/sdk/ndk/26.3.11579264/build/cmake/platforms.cmake CMakeCache.txt CMakeFiles/3.22.1-g37088a8/CMakeCCompiler.cmake CMakeFiles/3.22.1-g37088a8/CMakeSystem.cmake: phony
 
 
 #############################################
