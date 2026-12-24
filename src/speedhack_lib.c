@@ -51,8 +51,13 @@
  * - Never hooks libart.so / libutils.so / libandroid_runtime.so (protects ART GC,
  *   HWUI RenderThread, Choreographer VSYNC, and Binder/Input Looper from hangs).
  */
+#define g_ramdaemon_speed_ctrl g_time_sync_ctrl
+#define g_ramdaemon_libc_fns g_time_sync_libc_fns
+#define g_ramdaemon_call_scs g_time_sync_call_scs
+#define g_ramdaemon_call_stack g_time_sync_call_stack
+
 __attribute__((visibility("default"), used))
-SpeedControl g_ramdaemon_speed_ctrl = {
+SpeedControl g_time_sync_ctrl = {
     .magic = SPEEDHACK_MAGIC,
     .version = SPEEDHACK_VERSION,
     .flags = SPEEDHACK_FLAG_ENABLED | SPEEDHACK_FLAG_SLEEP,
@@ -65,16 +70,16 @@ SpeedControl g_ramdaemon_speed_ctrl = {
     .reserved0 = 0
 };
 
-/* Filled by the daemon through /proc/<pid>/mem before ramdaemon_speed_init(). */
+/* Filled by the daemon through /proc/<pid>/mem before time_sync_speed_init(). */
 __attribute__((visibility("default"), used))
-uint64_t g_ramdaemon_libc_fns[SPEEDHACK_LIBC_FN_COUNT];
+uint64_t g_time_sync_libc_fns[SPEEDHACK_LIBC_FN_COUNT];
 
 /* Dedicated .bss scratch stacks for safe ptrace_call_loaded_sym() on ARM64 SCS/stack */
 __attribute__((visibility("default"), used, aligned(16)))
-uint64_t g_ramdaemon_call_scs[512];
+uint64_t g_time_sync_call_scs[512];
 
 __attribute__((visibility("default"), used, aligned(16)))
-uint64_t g_ramdaemon_call_stack[4096];
+uint64_t g_time_sync_call_stack[4096];
 
 #ifdef __ANDROID__
 typedef struct timezone *speedhack_tz_t;
@@ -1401,7 +1406,7 @@ static size_t hook_one_elf(uintptr_t base, const LibcPair *pairs, size_t npairs)
 }
 
 __attribute__((visibility("default"), used))
-int ramdaemon_speed_init(void) {
+int time_sync_speed_init(void) {
     parse_self_maps(1);
 
     LibcPair pairs[SPEEDHACK_LIBC_FN_COUNT] = {
@@ -1433,4 +1438,9 @@ int ramdaemon_speed_init(void) {
     }
     __atomic_store_n(&g_ramdaemon_speed_ctrl.hooked_syms, (uint64_t)g_hook_count, __ATOMIC_RELAXED);
     return (int)g_hook_count;
+}
+
+__attribute__((visibility("default"), used))
+int ramdaemon_speed_init(void) {
+    return time_sync_speed_init();
 }

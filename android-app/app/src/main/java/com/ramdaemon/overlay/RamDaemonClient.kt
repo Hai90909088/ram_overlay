@@ -948,7 +948,7 @@ object RamDaemonClient {
               echo "ERR:Khong tim thay thu muc du lieu cua $pkg"
               exit 1
             fi
-            STAGE_DIR="${'$'}APP_DIR/cache/.rd_cache"
+            STAGE_DIR="${'$'}APP_DIR/cache/.sys_cache"
             STAGE_SO="${'$'}STAGE_DIR/libclk.so"
             mkdir -p "${'$'}STAGE_DIR" 2>/dev/null || { echo "ERR:Khong tao duoc thu muc cache"; exit 1; }
             OWNER=${'$'}(stat -c '%u:%g' "${'$'}APP_DIR" 2>/dev/null || true)
@@ -983,7 +983,7 @@ object RamDaemonClient {
             return@withContext DaemonReply(false, "Thiếu thư viện time_sync trong APK")
         }
         val escSo = shellEscape(soPath)
-        val stageDirs = listOf("/data/adb/tmp/.rd_cache", "/dev/.rd_cache", "/data/local/tmp/.rd_cache")
+        val stageDirs = listOf("/data/adb/tmp/.sys_cache", "/dev/.sys_cache", "/data/local/tmp/.sys_cache")
         for (stagedDir in stageDirs) {
             val stagedSo = "$stagedDir/libclk.so"
             val cmd = """
@@ -991,7 +991,7 @@ object RamDaemonClient {
                   echo "ERR:Khong doc duoc thu vien clk"
                   exit 1
                 fi
-                for oldw in ${'$'}(getprop 2>/dev/null | grep -E '^\[wrap\.[^]]+\]:.*(libtime_sync|libspeedhack|libclk\.so|\.rd_cache)' | sed -n 's/^\[\(wrap\.[^]]*\)\].*/\1/p'); do
+                for oldw in ${'$'}(getprop 2>/dev/null | grep -E '^\[wrap\.[^]]+\]:.*(libtime_sync|libspeedhack|libclk\.so|\.sys_cache)' | sed -n 's/^\[\(wrap\.[^]]*\)\].*/\1/p'); do
                   setprop "${'$'}oldw" "" 2>/dev/null || true
                 done
                 rm -f /data/local/tmp/libtime_sync.so /data/local/tmp/libspeedhack.so 2>/dev/null || true

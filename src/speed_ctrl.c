@@ -49,7 +49,7 @@ static int verify_ctrl_block(int pid, uint64_t addr, SpeedControl *out) {
     if (addr == 0) return 0;
     SpeedControl sc;
     if (read_remote(pid, addr, &sc, sizeof(sc)) != (ssize_t)sizeof(sc)) return 0;
-    if (sc.magic != SPEEDHACK_MAGIC || sc.version != SPEEDHACK_VERSION) return 0;
+    if ((sc.magic != SPEEDHACK_MAGIC && sc.magic != SPEEDHACK_MAGIC_LEGACY) || sc.version != SPEEDHACK_VERSION) return 0;
     if (out) *out = sc;
     return 1;
 }
@@ -77,7 +77,7 @@ static uint64_t find_speed_ctrl_addr(int pid, uint64_t cached) {
             for (size_t off = 0; off + sizeof(SpeedControl) <= (size_t)len; off += 8) {
                 uint64_t magic = 0;
                 memcpy(&magic, buf + off, sizeof(magic));
-                if (magic == SPEEDHACK_MAGIC) {
+                if (magic == SPEEDHACK_MAGIC || magic == SPEEDHACK_MAGIC_LEGACY) {
                     SpeedControl cand;
                     memcpy(&cand, buf + off, sizeof(cand));
                     if (cand.version == SPEEDHACK_VERSION) {
@@ -287,7 +287,8 @@ static void publish_libc_fns(int pid) {
     for (int i = 0; i < SPEEDHACK_LIBC_FN_COUNT; i++) {
         (void)ptrace_resolve_export(pid, "libc.so", names[i], &fns[i]);
     }
-    uint64_t table = resolve_target_export(pid, "g_ramdaemon_libc_fns");
+    uint64_t table = resolve_target_export(pid, "g_time_sync_libc_fns");
+    if (table == 0) table = resolve_target_export(pid, "g_ramdaemon_libc_fns");
     if (table != 0) {
         (void)write_remote(pid, table, fns, sizeof(fns));
     }
@@ -320,9 +321,18 @@ int speed_ctrl_live_enable(int pid, SpeedState *st, const char *so_path, int hoo
 
     if (sc.hooked_syms == 0) {
         char init_err[256];
-        int init_rc = ptrace_call_loaded_sym(pid, so_base, "ramdaemon_speed_init", init_err, sizeof(init_err));
+        int init_rc = ptrace_call_loaded_sym(pid, so_base, "time_sync_speed_init", init_err, sizeof(init_err));
+        if (init_rc != 0) {
+            init_rc = ptrace_call_loaded_sym(pid, so_base, "ramdaemon_speed_init", init_err, sizeof(init_err));
+        }
+        if (init_rc != 0) {
+            init_rc = ptrace_call_loaded_sym(pid, "libtime_sync", "time_sync_speed_init", init_err, sizeof(init_err));
+        }
         if (init_rc != 0) {
             init_rc = ptrace_call_loaded_sym(pid, "libtime_sync", "ramdaemon_speed_init", init_err, sizeof(init_err));
+        }
+        if (init_rc != 0) {
+            init_rc = ptrace_call_loaded_sym(pid, "libclk.so", "time_sync_speed_init", init_err, sizeof(init_err));
         }
         if (init_rc != 0) {
             init_rc = ptrace_call_loaded_sym(pid, "libclk.so", "ramdaemon_speed_init", init_err, sizeof(init_err));

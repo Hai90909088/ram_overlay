@@ -6,6 +6,8 @@
 #include <string.h>
 #include <sys/syscall.h>
 #include <sys/uio.h>
+#include <fcntl.h>
+#include <stdio.h>
 #include <unistd.h>
 
 // An toan duoi typical Linux IOV_MAX (1024) -- gioi han "duoi" nay de neu
@@ -17,13 +19,31 @@
 ssize_t mem_read_pvm(pid_t pid, uint64_t addr, void *buf, size_t len) {
     struct iovec local = { buf, len };
     struct iovec remote = { (void *)(uintptr_t)addr, len };
-    return process_vm_readv(pid, &local, 1, &remote, 1, 0);
+    ssize_t ret = process_vm_readv(pid, &local, 1, &remote, 1, 0);
+    if (ret == (ssize_t)len) return ret;
+    char path[64];
+    snprintf(path, sizeof(path), "/proc/%d/mem", (int)pid);
+    int fd = open(path, O_RDONLY);
+    if (fd >= 0) {
+        ret = pread(fd, buf, len, (off_t)addr);
+        close(fd);
+    }
+    return ret;
 }
 
 ssize_t mem_write_pvm(pid_t pid, uint64_t addr, const void *buf, size_t len) {
     struct iovec local = { (void *)(uintptr_t)buf, len };
     struct iovec remote = { (void *)(uintptr_t)addr, len };
-    return process_vm_writev(pid, &local, 1, &remote, 1, 0);
+    ssize_t ret = process_vm_writev(pid, &local, 1, &remote, 1, 0);
+    if (ret == (ssize_t)len) return ret;
+    char path[64];
+    snprintf(path, sizeof(path), "/proc/%d/mem", (int)pid);
+    int fd = open(path, O_WRONLY);
+    if (fd >= 0) {
+        ret = pwrite(fd, buf, len, (off_t)addr);
+        close(fd);
+    }
+    return ret;
 }
 
 static inline int same_4k_page(uint64_t addr, size_t len, uint64_t page_base) {
