@@ -53,7 +53,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         refreshPermissionUi()
         refreshOverlayButtonState()
-        loadSavedFields(refreshDiagnostic = false)
+        loadSavedFields(refreshDiagnostic = true)
     }
 
     private fun loadSavedFields(refreshDiagnostic: Boolean = false) {
@@ -217,12 +217,18 @@ class MainActivity : AppCompatActivity() {
             if (res.pid > 0) {
                 prefs.pid = res.pid
                 binding.etMainPid.setText(res.pid.toString())
+            } else if (!res.ok) {
+                prefs.pid = 0
+                prefs.token = ""
+                binding.etMainPid.setText("")
+                binding.etMainToken.setText("")
             }
             if (res.token.isNotBlank()) {
                 prefs.token = res.token
                 binding.etMainToken.setText(res.token)
             }
             binding.tvPingResult.text = res.log
+            loadSavedFields(refreshDiagnostic = true)
         }
     }
 

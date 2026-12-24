@@ -20,7 +20,7 @@ if [ -n "$NATIVE_DIR" ]; then
     cp -f "$NATIVE_DIR/libtime_sync.so" module/system/lib64/libtime_sync.so
 fi
 
-chmod 0755 module/system/bin/sys_sync module/customize.sh module/service.sh 2>/dev/null || true
+chmod 0755 module/system/bin/sys_sync module/customize.sh module/service.sh module/uninstall.sh 2>/dev/null || true
 
 OUTPUT_ZIP="sys_sync_module_apatch.zip"
 rm -f "$OUTPUT_ZIP"

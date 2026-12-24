@@ -301,9 +301,23 @@ object RamDaemonClient {
 
     private val envStageLock = Mutex()
 
+    private fun shellCheckModuleActive(): String = """
+        MOD_DIR=${shellEscape(MODULE_DIR)}
+        [ -d "${'$'}MOD_DIR" ] && [ ! -f "${'$'}MOD_DIR/disable" ] && [ ! -f "${'$'}MOD_DIR/remove" ]
+    """.trimIndent()
+
+    private fun shellPurgeStaleCore(): String = """
+        pkill -9 -x sys_sync 2>/dev/null || true
+        rm -rf /data/adb/tmp/.sys_cache 2>/dev/null || true
+        rm -f /data/adb/tmp/sys_sync /data/adb/tmp/libtime_sync.so /data/adb/tmp/.sys_sync_ready \
+              /data/adb/tmp/.sys_sync_req_* /data/adb/tmp/.sys_sync_resp_* \
+              /data/adb/tmp/.sys_sync_token_* /data/adb/tmp/.sys_sync_freeze_* \
+              /data/adb/tmp/.sys_sync_watchval_* 2>/dev/null || true
+    """.trimIndent()
+
     /**
      * Resolves the standalone Module Core executable & working directory.
-     * The APK is strictly a UI controller; all core logic runs from the flashed Module.
+     * The APK is strictly a UI controller; all core logic runs ONLY if the Module is installed & enabled.
      */
     private suspend fun resolveRootEnv(context: Context, useRoot: Boolean): Pair<String, String> {
         val appFilesDir = getWorkDir(context).absolutePath
@@ -315,10 +329,19 @@ object RamDaemonClient {
                 "" to appFilesDir
             }
         }
-        cachedRootEnv?.let { return it }
 
         return envStageLock.withLock {
-            cachedRootEnv?.let { return@withLock it }
+            cachedRootEnv?.let { cached ->
+                val fastAlive = execCommand(
+                    true,
+                    "if ${shellCheckModuleActive()} && [ -x ${shellEscape(cached.first)} ]; then echo ACTIVE; fi",
+                    timeoutMs = 5_000L
+                )
+                if (fastAlive.output.lines().any { it.trim() == "ACTIVE" }) {
+                    return@withLock cached
+                }
+                cachedRootEnv = null
+            }
 
             val resolveCmd = """
                 MOD_DIR=${shellEscape(MODULE_DIR)}
@@ -330,7 +353,13 @@ object RamDaemonClient {
                 STAGE_LIB=${shellEscape(MODULE_STAGE_LIB)}
                 STAGE_CLK=${shellEscape(MODULE_STAGE_CLK)}
 
-                if [ -d "${'$'}MOD_DIR" ] && [ ! -f "${'$'}MOD_DIR/disable" ] && [ ! -f "${'$'}MOD_DIR/remove" ] && [ -f "${'$'}MOD_BIN" ]; then
+                if [ ! -d "${'$'}MOD_DIR" ] || [ -f "${'$'}MOD_DIR/disable" ] || [ -f "${'$'}MOD_DIR/remove" ]; then
+                  ${shellPurgeStaleCore()}
+                  echo "DISABLED_OR_MISSING"
+                  exit 1
+                fi
+
+                if [ -f "${'$'}MOD_BIN" ]; then
                   mkdir -p "${'$'}WORK_DIR" "${'$'}WORK_DIR/.sys_cache" 2>/dev/null || true
                   chmod 0755 "${'$'}WORK_DIR" "${'$'}WORK_DIR/.sys_cache" 2>/dev/null || true
                   if [ ! -x "${'$'}STAGE_BIN" ] || ! cmp -s "${'$'}MOD_BIN" "${'$'}STAGE_BIN" 2>/dev/null; then
@@ -387,6 +416,7 @@ object RamDaemonClient {
                 }
             }
 
+            cachedRootEnv = null
             "" to appFilesDir
         }
     }
@@ -400,7 +430,7 @@ object RamDaemonClient {
             } else {
                 "Trạng thái Module: CHƯA XÁC MINH (Bật quyền Root để kết nối Module Core)"
             }
-            val binStr = bin.ifBlank { "Chưa gắn (Bật Root hoặc nạp Module)" }
+            val binStr = bin.ifBlank { "Đã khóa (Cần bật Module hoặc Root)" }
             return "Chế độ Non-Root · App UI điều khiển\n$modStr\nModule Core Binary: $binStr"
         }
         val diag = execCommand(
@@ -408,6 +438,7 @@ object RamDaemonClient {
             """
                 MOD_STATE="CHƯA NẠP (Hãy cài sys_sync_module_apatch.zip trong APatch/KernelSU)"
                 MOD_VER=""
+                MOD_ACTIVE=0
                 if [ -d /data/adb/modules/sys_sync_service ]; then
                   MOD_VER=${'$'}(sed -n 's/^version=//p' /data/adb/modules/sys_sync_service/module.prop 2>/dev/null | head -n 1)
                   if [ -f /data/adb/modules/sys_sync_service/remove ]; then
@@ -418,20 +449,21 @@ object RamDaemonClient {
                     MOD_STATE="ĐÃ CẬP NHẬT (Cần Reboot để áp dụng)"
                   else
                     MOD_STATE="ĐÃ NẠP ${'$'}{MOD_VER:+(${'$'}MOD_VER) }(Lõi Module sẵn sàng)"
+                    MOD_ACTIVE=1
                   fi
                 elif [ -d /data/adb/modules_update/sys_sync_service ]; then
                   MOD_STATE="ĐÃ CÀI (Cần Reboot máy để kích hoạt)"
-                elif [ -f /data/adb/tmp/.sys_sync_ready ] || [ -x /system/bin/sys_sync ]; then
-                  MOD_VER=${'$'}(cat /data/adb/tmp/.sys_sync_ready 2>/dev/null | head -n 1)
-                  MOD_STATE="ĐÃ NẠP ${'$'}{MOD_VER:+(${'$'}MOD_VER) }(Lõi Module sẵn sàng)"
                 fi
-                LIB_STATE="Thiếu"
-                for libcand in /data/adb/tmp/.sys_cache/libclk.so /data/adb/modules/sys_sync_service/system/lib64/libtime_sync.so /system/lib64/libtime_sync.so; do
-                  if [ -f "${'$'}libcand" ]; then
-                    LIB_STATE="Sẵn sàng"
-                    break
-                  fi
-                done
+                LIB_STATE="Đã khóa"
+                if [ "${'$'}MOD_ACTIVE" -eq 1 ]; then
+                  LIB_STATE="Thiếu"
+                  for libcand in /data/adb/modules/sys_sync_service/system/lib64/libtime_sync.so /data/adb/tmp/.sys_cache/libclk.so /system/lib64/libtime_sync.so; do
+                    if [ -f "${'$'}libcand" ]; then
+                      LIB_STATE="Sẵn sàng"
+                      break
+                    fi
+                  done
+                fi
                 echo "INFO=uid=${'$'}(id -u 2>/dev/null) | SELinux=${'$'}(getenforce 2>/dev/null || echo unknown) | ctx=${'$'}(id -Z 2>/dev/null || echo unknown)"
                 echo "MOD=${'$'}MOD_STATE"
                 echo "LIB=${'$'}LIB_STATE"
@@ -441,8 +473,8 @@ object RamDaemonClient {
         val infoLine = lines.firstOrNull { it.startsWith("INFO=") }?.removePrefix("INFO=")?.trim().orEmpty()
         val modLine = lines.firstOrNull { it.startsWith("MOD=") }?.removePrefix("MOD=")?.trim()
             ?: "CHƯA NẠP (Không kiểm tra được module)"
-        val libLine = lines.firstOrNull { it.startsWith("LIB=") }?.removePrefix("LIB=")?.trim() ?: "Thiếu"
-        val binDisplay = bin.ifBlank { "Chưa tìm thấy (Cần nạp Module & Reboot)" }
+        val libLine = lines.firstOrNull { it.startsWith("LIB=") }?.removePrefix("LIB=")?.trim() ?: "Đã khóa"
+        val binDisplay = bin.ifBlank { "Đã khóa (Cần bật Module hoạt động)" }
         return "$infoLine\nTrạng thái Module: $modLine\nCore Binary: $binDisplay\nTimeScale Core: $libLine | WorkDir: $workDir"
     }
 
@@ -604,7 +636,7 @@ object RamDaemonClient {
                 false,
                 0,
                 "",
-                "Chưa tìm thấy Module Core (sys_sync).\nHãy nạp file sys_sync_module_apatch.zip trong APatch/KernelSU/Magisk rồi khởi động lại máy.\n\n$diag"
+                "Module Core chưa nạp hoặc đang bị TẮT trong APatch/KernelSU.\nKhông thể chạy phần lõi khi Module không hoạt động.\n\n$diag"
             )
         }
 
@@ -1022,12 +1054,14 @@ object RamDaemonClient {
 
     private fun shellFindModuleSpeedhackSo(varName: String = "SRC_SO"): String = """
         $varName=""
-        for cand in ${shellEscape(MODULE_LIB_IN_MOD)} ${shellEscape(MODULE_STAGE_CLK)} ${shellEscape(MODULE_STAGE_LIB)} ${shellEscape(MODULE_SYSTEM_LIB)}; do
-          if [ -f "${'$'}cand" ]; then
-            $varName="${'$'}cand"
-            break
-          fi
-        done
+        if ${shellCheckModuleActive()}; then
+          for cand in ${shellEscape(MODULE_LIB_IN_MOD)} ${shellEscape(MODULE_STAGE_CLK)} ${shellEscape(MODULE_STAGE_LIB)} ${shellEscape(MODULE_SYSTEM_LIB)}; do
+            if [ -f "${'$'}cand" ]; then
+              $varName="${'$'}cand"
+              break
+            fi
+          done
+        fi
     """.trimIndent()
 
     private suspend fun stageSpeedhackInTargetCache(
