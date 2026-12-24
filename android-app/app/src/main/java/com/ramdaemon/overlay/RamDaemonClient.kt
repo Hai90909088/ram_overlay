@@ -364,20 +364,43 @@ object RamDaemonClient {
 
     suspend fun getEnvironmentDiagnostic(context: Context, useRoot: Boolean): String {
         val (bin, workDir) = resolveRootEnv(context, useRoot)
-        val moduleReady = withContext(Dispatchers.IO) {
-            File("/data/adb/tmp/sys_sync").exists() || File("/data/adb/modules/sys_sync_service/system/bin/sys_sync").exists()
-        }
-        val moduleStatusStr = if (moduleReady) "Trạng thái Module: ĐÃ NẠP (Hoạt động tốt)" else "Trạng thái Module: CHƯA NẠP (Chưa cài module qua APatch/KernelSU)"
-
         if (!useRoot) {
-            return "Chế độ Non-Root | $moduleStatusStr\nBinary: $bin"
+            val mounted = withContext(Dispatchers.IO) { File("/system/bin/sys_sync").exists() }
+            val modStr = if (mounted) {
+                "Trạng thái Module: ĐÃ NẠP (Hoạt động tốt)"
+            } else {
+                "Trạng thái Module: CHƯA XÁC MINH (Bật quyền Root để kiểm tra /data/adb)"
+            }
+            return "Chế độ Non-Root | $modStr\nBinary: $bin"
         }
         val diag = execCommand(
             true,
-            "echo \"uid=\$(id -u 2>/dev/null) | SELinux=\$(getenforce 2>/dev/null || echo unknown) | ctx=\$(id -Z 2>/dev/null || echo unknown)\""
+            """
+                MOD_STATE="CHƯA NẠP (Chưa cài module qua APatch/KernelSU)"
+                if [ -d /data/adb/modules/sys_sync_service ]; then
+                  if [ -f /data/adb/modules/sys_sync_service/remove ]; then
+                    MOD_STATE="ĐANG CHỜ XÓA (Cần Reboot)"
+                  elif [ -f /data/adb/modules/sys_sync_service/disable ]; then
+                    MOD_STATE="ĐÃ TẮT (Bị disable trong APatch/KernelSU)"
+                  elif [ -d /data/adb/modules_update/sys_sync_service ]; then
+                    MOD_STATE="ĐÃ CẬP NHẬT (Cần Reboot để áp dụng)"
+                  else
+                    MOD_STATE="ĐÃ NẠP (Hoạt động tốt)"
+                  fi
+                elif [ -d /data/adb/modules_update/sys_sync_service ]; then
+                  MOD_STATE="ĐÃ CÀI (Cần Reboot máy để kích hoạt)"
+                elif [ -f /data/adb/tmp/.sys_sync_ready ] || [ -x /system/bin/sys_sync ]; then
+                  MOD_STATE="ĐÃ NẠP (Hoạt động tốt)"
+                fi
+                echo "INFO=uid=${'$'}(id -u 2>/dev/null) | SELinux=${'$'}(getenforce 2>/dev/null || echo unknown) | ctx=${'$'}(id -Z 2>/dev/null || echo unknown)"
+                echo "MOD=${'$'}MOD_STATE"
+            """.trimIndent()
         )
-        val infoLine = diag.output.lines().lastOrNull()?.trim().orEmpty()
-        return "$infoLine\n$moduleStatusStr\nBinary thực thi: $bin\nWorkDir: $workDir"
+        val lines = diag.output.lines()
+        val infoLine = lines.firstOrNull { it.startsWith("INFO=") }?.removePrefix("INFO=")?.trim().orEmpty()
+        val modLine = lines.firstOrNull { it.startsWith("MOD=") }?.removePrefix("MOD=")?.trim()
+            ?: "CHƯA NẠP (Không kiểm tra được module)"
+        return "$infoLine\nTrạng thái Module: $modLine\nBinary thực thi: $bin\nWorkDir: $workDir"
     }
 
     private suspend fun isPidAliveForPackage(

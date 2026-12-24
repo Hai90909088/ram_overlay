@@ -82,23 +82,10 @@
 
                 <Button
                     android:id="@+id/btnGrantOverlay"
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="40dp"
-                    android:layout_weight="1"
                     android:background="@drawable/bg_button_secondary"
                     android:text="Cấp quyền nổi"
-                    android:textAllCaps="false"
-                    android:textColor="@color/rd_text_primary"
-                    android:textSize="13sp" />
-
-                <Button
-                    android:id="@+id/btnGrantNotif"
-                    android:layout_width="0dp"
-                    android:layout_height="40dp"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_button_secondary"
-                    android:text="Quyền thông báo"
                     android:textAllCaps="false"
                     android:textColor="@color/rd_text_primary"
                     android:textSize="13sp" />

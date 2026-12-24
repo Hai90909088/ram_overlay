@@ -1,10 +1,7 @@
 package com.ramdaemon.overlay
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.Editable
@@ -15,10 +12,8 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.SeekBar
 import android.widget.TextView
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.ramdaemon.overlay.databinding.ActivityMainBinding
 import kotlinx.coroutines.Dispatchers
@@ -31,12 +26,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var prefs: AppPrefs
     private var diagLoadedForRoot: Boolean? = null
-
-    private val notifLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) {
-        refreshPermissionUi()
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -165,12 +154,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        binding.btnGrantNotif.setOnClickListener {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
-
         binding.seekBubbleSizeMain.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 val sizeDp = 44 + progress
@@ -225,11 +208,7 @@ class MainActivity : AppCompatActivity() {
                 prefs.lastOverlayError = ""
                 val intent = Intent(this, FloatingOverlayService::class.java)
                 try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        ContextCompat.startForegroundService(this, intent)
-                    } else {
-                        startService(intent)
-                    }
+                    startService(intent)
                     binding.tvPingResult.text = "Trạng thái: Đang bật nút nổi..."
                 } catch (e: Exception) {
                     binding.tvPingResult.text = "Không bật được nút nổi: ${e.message ?: e.javaClass.simpleName}"
@@ -346,21 +325,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshPermissionUi() {
         val overlayOk = Settings.canDrawOverlays(this)
-        val notifOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
-                PackageManager.PERMISSION_GRANTED
-        } else {
-            true
-        }
 
         binding.tvPermissionStatus.text = buildString {
             append("• Quyền nút nổi (Overlay): ")
             append(if (overlayOk) "ĐÃ CẤP" else "CHƯA CẤP")
-            append("\n• Quyền thông báo (Foreground): ")
-            append(if (notifOk) "ĐÃ CẤP" else "CHƯA CẤP")
         }
         binding.btnGrantOverlay.isEnabled = !overlayOk
-        binding.btnGrantNotif.isEnabled = !notifOk
     }
 
     private fun refreshOverlayButtonState() {

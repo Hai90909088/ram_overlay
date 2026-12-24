@@ -1,16 +1,11 @@
 package com.ramdaemon.overlay
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.pm.ServiceInfo
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -41,8 +36,6 @@ import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.SeekBar
 import android.widget.TextView
-import android.widget.Toast
-import androidx.core.app.NotificationCompat
 import androidx.core.widget.ImageViewCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -71,8 +64,6 @@ class FloatingOverlayService : Service() {
 
         const val ACTION_UPDATE_BUBBLE_SIZE = "com.ramdaemon.overlay.ACTION_UPDATE_BUBBLE_SIZE"
         const val ACTION_UPDATE_STEALTH = "com.ramdaemon.overlay.ACTION_UPDATE_STEALTH"
-        private const val CHANNEL_ID = "ramdaemon_overlay_channel"
-        private const val NOTIF_ID = 1001
         private const val LIVE_REFRESH_INTERVAL_MS = 500L
     }
 
@@ -125,7 +116,6 @@ class FloatingOverlayService : Service() {
     private var lastRestoredFreezeSessionKey: String? = null
     private var freezeRestoreJob: Job? = null
     private var freezeSaveJob: Job? = null
-    private var isForegroundPromoted = false
     private var isScanBusy = false
     private var liveRefreshJob: Job? = null
     private var isResultsScrolling = false
@@ -146,9 +136,6 @@ class FloatingOverlayService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (!isForegroundPromoted) {
-            promoteToForegroundSafely()
-        }
         if (intent?.action == ACTION_UPDATE_BUBBLE_SIZE && ::prefs.isInitialized) {
             val sizeDp = prefs.bubbleSizeDp
             applyBubbleSize(sizeDp)
@@ -172,42 +159,14 @@ class FloatingOverlayService : Service() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
 
         try {
-            promoteToForegroundSafely()
             RamDaemonClient.getWorkDir(this)
-            // Keep onCreate() ultra-lightweight (<15ms) to avoid ForegroundService ANR;
-            // overlay_menu.xml is inflated lazily on first showMenu().
             setupBubble()
             isRunning = true
         } catch (t: Throwable) {
             isRunning = false
             val msg = "${t.javaClass.simpleName}: ${t.message ?: "Không thể bật nút nổi"}"
             prefs.lastOverlayError = msg
-            Toast.makeText(this, "Lỗi bật nút nổi: $msg", Toast.LENGTH_LONG).show()
             stopSelf()
-        }
-    }
-
-    private fun promoteToForegroundSafely() {
-        try {
-            createNotificationChannel()
-            val notif = buildNotification()
-            when {
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> {
-                    try {
-                        startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-                    } catch (_: Throwable) {
-                        startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-                    }
-                }
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> {
-                    startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-                }
-                else -> {
-                    startForeground(NOTIF_ID, notif)
-                }
-            }
-            isForegroundPromoted = true
-        } catch (_: Throwable) {
         }
     }
 
@@ -228,32 +187,6 @@ class FloatingOverlayService : Service() {
             }
         } catch (_: Exception) {
         }
-    }
-
-    private fun createNotificationChannel() {
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            getString(R.string.notif_channel_name),
-            NotificationManager.IMPORTANCE_LOW
-        )
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(channel)
-    }
-
-    private fun buildNotification(): Notification {
-        val openAppIntent = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-        return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_rd_logo)
-            .setContentTitle(getString(R.string.notif_title))
-            .setContentText(getString(R.string.notif_body))
-            .setContentIntent(openAppIntent)
-            .setOngoing(true)
-            .build()
     }
 
     private fun themedInflater(): LayoutInflater {
@@ -497,7 +430,6 @@ class FloatingOverlayService : Service() {
             }
             val msg = "Không mở được menu nổi: ${t.javaClass.simpleName}: ${t.message}"
             prefs.lastOverlayError = msg
-            Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
             return
         }
 
@@ -814,7 +746,7 @@ class FloatingOverlayService : Service() {
         }
 
         menuBinding.btnOperatorInfo.setOnClickListener {
-            Toast.makeText(this, currentScanOp.hint, Toast.LENGTH_SHORT).show()
+            menuBinding.tvOperatorHint.text = currentScanOp.hint
         }
 
         menuBinding.btnOpenDataTypes.setOnClickListener { openDataTypesSheet() }
@@ -839,13 +771,12 @@ class FloatingOverlayService : Service() {
                     menuBinding.tvResultsCount.text = "Snapshot $mbText ($snapType)"
                     menuBinding.tvMemoryEmpty.text = "Đã chụp snapshot $mbText ($snapType).\nVào game làm giá trị thay đổi (hoặc giữ nguyên),\nrồi chọn toán tử (!=, ==, >, <, =) và bấm Next Scan."
                     menuBinding.tvMemoryEmpty.visibility = View.VISIBLE
-                    Toast.makeText(this, "Đã chụp snapshot $mbText ($snapType)", Toast.LENGTH_SHORT).show()
                 }
                 return@setOnClickListener
             }
             val v = menuBinding.etScanValue.text.toString().trim()
             if (v.isEmpty()) {
-                Toast.makeText(this, "Nhập giá trị cần tìm", Toast.LENGTH_SHORT).show()
+                logConsole("Nhập giá trị cần tìm")
                 return@setOnClickListener
             }
             menuBinding.tvMemoryEmpty.text = "No matches found.\nEnter target value and tap Search."
@@ -854,14 +785,13 @@ class FloatingOverlayService : Service() {
 
         menuBinding.btnNextScan.setOnClickListener {
             if (isScanBusy) {
-                Toast.makeText(this, "Đang quét, vui lòng đợi...", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             val cmd = when (currentScanOp) {
                 ScanOp.EXACT -> {
                     val v = menuBinding.etScanValue.text.toString().trim()
                     if (v.isEmpty()) {
-                        Toast.makeText(this, "Nhập giá trị mới để lọc", Toast.LENGTH_SHORT).show()
+                        logConsole("Nhập giá trị mới để lọc")
                         return@setOnClickListener
                     }
                     "next $v"
@@ -880,7 +810,7 @@ class FloatingOverlayService : Service() {
                     out.startsWith("Dang o dang snapshot")
                 ) {
                     menuBinding.tvResultsCount.text = "Chưa có dữ liệu"
-                    Toast.makeText(this, out.lines().firstOrNull() ?: out, Toast.LENGTH_SHORT).show()
+                    logConsole(out.lines().firstOrNull() ?: out)
                 } else {
                     refreshResults()
                 }
@@ -911,7 +841,7 @@ class FloatingOverlayService : Service() {
 
         menuBinding.btnMemoryEditAll.setOnClickListener {
             if (resultAdapter.getItems().isEmpty()) {
-                Toast.makeText(this, "Chưa có kết quả tìm được để sửa", Toast.LENGTH_SHORT).show()
+                logConsole("Chưa có kết quả tìm được để sửa")
                 return@setOnClickListener
             }
             openBatchEditSheet(fromEditor = false)
@@ -933,11 +863,11 @@ class FloatingOverlayService : Service() {
     private fun copyResultsToEditor(onlySameCell: Boolean) {
         val items = resultAdapter.getItems()
         if (items.isEmpty()) {
-            Toast.makeText(this, "Chưa có kết quả tìm được để copy sang Editor", Toast.LENGTH_SHORT).show()
+            logConsole("Chưa có kết quả tìm được để copy sang Editor")
             return
         }
         if (prefs.pid <= 0) {
-            Toast.makeText(this, "Chưa kết nối PID", Toast.LENGTH_SHORT).show()
+            logConsole("Chưa kết nối PID")
             return
         }
         menuBinding.btnMemoryCopySameCell.isEnabled = false
@@ -950,11 +880,7 @@ class FloatingOverlayService : Service() {
                     reconnectDaemon(forceRestart = false)
                 }
                 if (prefs.pid <= 0 || prefs.token.isBlank()) {
-                    Toast.makeText(
-                        this@FloatingOverlayService,
-                        "Chưa kết nối được daemon cho PID ${prefs.pid}",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    logConsole("Chưa kết nối được daemon cho PID ${prefs.pid}")
                     return@launch
                 }
 
@@ -970,11 +896,6 @@ class FloatingOverlayService : Service() {
                 syncHeaderAndFields(reply.ok)
 
                 if (!reply.ok) {
-                    Toast.makeText(
-                        this@FloatingOverlayService,
-                        "Lỗi copy sang Editor: ${reply.output.take(100)}",
-                        Toast.LENGTH_SHORT
-                    ).show()
                     return@launch
                 }
 
@@ -988,11 +909,7 @@ class FloatingOverlayService : Service() {
                     out.startsWith("Khong co ket qua nao cung o nho")
 
                 if (daemonNoSame) {
-                    Toast.makeText(
-                        this@FloatingOverlayService,
-                        "Không có kết quả nào cùng ô nhớ (chỉ có ô nhớ lẻ — hãy dùng Copy toàn bộ)",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    logConsole("Không có kết quả nào cùng ô nhớ (chỉ có ô nhớ lẻ — hãy dùng Copy toàn bộ)")
                     return@launch
                 }
 
@@ -1007,7 +924,7 @@ class FloatingOverlayService : Service() {
                             "Đã copy toàn bộ ${allMatch.groupValues[1]} giá trị sang Editor"
                         else -> out.lines().firstOrNull() ?: "Đã copy sang Editor"
                     }
-                    Toast.makeText(this@FloatingOverlayService, msg, Toast.LENGTH_SHORT).show()
+                    logConsole(msg)
                     return@launch
                 }
 
@@ -1026,11 +943,7 @@ class FloatingOverlayService : Service() {
                 }
 
                 if (onlySameCell && toCopy.isEmpty()) {
-                    Toast.makeText(
-                        this@FloatingOverlayService,
-                        "Không có kết quả nào cùng ô nhớ (chỉ có ô nhớ lẻ — hãy dùng Copy toàn bộ)",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    logConsole("Không có kết quả nào cùng ô nhớ (chỉ có ô nhớ lẻ — hãy dùng Copy toàn bộ)")
                     return@launch
                 }
 
@@ -1058,7 +971,7 @@ class FloatingOverlayService : Service() {
                 } else {
                     "Đã copy toàn bộ $added/${items.size} giá trị sang Editor"
                 }
-                Toast.makeText(this@FloatingOverlayService, msg, Toast.LENGTH_SHORT).show()
+                logConsole(msg)
             } finally {
                 menuBinding.btnMemoryCopySameCell.isEnabled = true
                 menuBinding.btnMemoryCopyAll.isEnabled = true
@@ -1073,7 +986,7 @@ class FloatingOverlayService : Service() {
             menuBinding.layoutEditorEmpty.visibility = View.VISIBLE
             SavedFreezeStore.clear(this, prefs.packageName)
             if (prefs.pid <= 0) {
-                Toast.makeText(this, "Đã xóa danh sách hiển thị", Toast.LENGTH_SHORT).show()
+                logConsole("Đã xóa danh sách hiển thị")
                 return@setOnClickListener
             }
             menuBinding.btnEditorDeleteAll.isEnabled = false
@@ -1097,7 +1010,7 @@ class FloatingOverlayService : Service() {
                         }
                     }
                     refreshFreezeList()
-                    Toast.makeText(this@FloatingOverlayService, "Đã xóa toàn bộ danh sách Editor", Toast.LENGTH_SHORT).show()
+                    logConsole("Đã xóa toàn bộ danh sách Editor")
                 } finally {
                     menuBinding.btnEditorDeleteAll.isEnabled = true
                 }
@@ -1369,7 +1282,8 @@ class FloatingOverlayService : Service() {
                 syncBubbleSpeedUi()
                 val err = reply.output.trim().removePrefix("SPEED_ERR").trim()
                     .ifEmpty { "Chưa kích hoạt Speed Engine hoặc chưa gắn TimeScale" }
-                Toast.makeText(this@FloatingOverlayService, err, Toast.LENGTH_SHORT).show()
+                lastSpeedError = err
+                renderSpeedUi()
             }
         }
     }
@@ -1510,7 +1424,7 @@ class FloatingOverlayService : Service() {
     private fun applySpeedRate(rate: Double) {
         val clamped = rate.coerceIn(0.05, 1000.0)
         if (prefs.pid <= 0) {
-            Toast.makeText(this, "Chưa gắn tiến trình! Chọn app ở tab Apps.", Toast.LENGTH_SHORT).show()
+            logConsole("Chưa gắn tiến trình! Chọn app ở tab Apps.")
             if (::menuBinding.isInitialized && isMenuVisible) selectMainTab(0)
             return
         }
@@ -1522,7 +1436,8 @@ class FloatingOverlayService : Service() {
                     reconnectDaemon(forceRestart = false)
                 }
                 if (prefs.pid <= 0 || prefs.token.isBlank()) {
-                    Toast.makeText(this@FloatingOverlayService, "Chưa kết nối được daemon cho PID ${prefs.pid}", Toast.LENGTH_SHORT).show()
+                    lastSpeedError = "Chưa kết nối được daemon cho PID ${prefs.pid}"
+                    renderSpeedUi()
                     return@launch
                 }
                 val sleepFlag = if (prefs.speedHookSleep) 1 else 0
@@ -1538,16 +1453,12 @@ class FloatingOverlayService : Service() {
                 val parsed = RamDaemonClient.parseSpeedReply(out)
                 if (reply.ok && parsed != null) {
                     lastSpeedStatus = parsed
+                    lastSpeedError = ""
                     currentSpeedRate = parsed.rate
                     renderSpeedUi()
-                    Toast.makeText(
-                        this@FloatingOverlayService,
-                        "⚡ Tốc độ: ${formatSpeedLabel(parsed.rate)}",
-                        Toast.LENGTH_SHORT
-                    ).show()
                 } else {
                     val errText = out.removePrefix("SPEED_ERR").trim().ifEmpty { "Chưa kích hoạt Speed Engine" }
-                    Toast.makeText(this@FloatingOverlayService, errText, Toast.LENGTH_LONG).show()
+                    lastSpeedError = errText
                     renderSpeedUi()
                 }
             } finally {
@@ -1594,7 +1505,8 @@ class FloatingOverlayService : Service() {
             val raw = menuBinding.etSpeedCustom.text.toString().trim().replace(',', '.')
             val rate = raw.toDoubleOrNull()
             if (rate == null || rate < 0.05 || rate > 1000.0) {
-                Toast.makeText(this, "Nhập tốc độ hợp lệ từ 0.1 đến 500 (tối đa 1000)", Toast.LENGTH_SHORT).show()
+                lastSpeedError = "Nhập tốc độ hợp lệ từ 0.1 đến 500 (tối đa 1000)"
+                renderSpeedUi()
                 return@setOnClickListener
             }
             applySpeedRate(rate)
@@ -1613,18 +1525,13 @@ class FloatingOverlayService : Service() {
             if (prefs.speedMiniHud != isChecked) {
                 prefs.speedMiniHud = isChecked
                 syncBubbleSpeedUi()
-                Toast.makeText(
-                    this,
-                    if (isChecked) "Đã bật Mini Speed HUD cạnh nút nổi" else "Đã ẩn Mini Speed HUD",
-                    Toast.LENGTH_SHORT
-                ).show()
             }
         }
 
         menuBinding.btnSpeedEnableWrap.setOnClickListener {
             val pkg = prefs.packageName.trim()
             if (prefs.pid <= 0 && pkg.isEmpty()) {
-                Toast.makeText(this, "Hãy chọn app/game ở tab Apps trước!", Toast.LENGTH_SHORT).show()
+                logConsole("Hãy chọn app/game ở tab Apps trước!")
                 selectMainTab(0)
                 return@setOnClickListener
             }
@@ -1637,11 +1544,7 @@ class FloatingOverlayService : Service() {
                         reconnectDaemon(forceRestart = false)
                     }
                     if (prefs.pid <= 0 || prefs.token.isBlank()) {
-                        Toast.makeText(
-                            this@FloatingOverlayService,
-                            "Chưa kết nối được daemon cho tiến trình mục tiêu",
-                            Toast.LENGTH_LONG
-                        ).show()
+                        lastSpeedError = "Chưa kết nối được daemon cho tiến trình mục tiêu"
                         renderSpeedUi()
                         return@launch
                     }
@@ -1673,17 +1576,11 @@ class FloatingOverlayService : Service() {
                         lastSpeedError = ""
                         currentSpeedRate = parsed.rate
                         renderSpeedUi()
-                        Toast.makeText(
-                            this@FloatingOverlayService,
-                            "⚡ Đã tiêm nóng (${parsed.hookedLibs} libs / ${parsed.hookedSyms} hooks) — KHÔNG cần mở lại game!",
-                            Toast.LENGTH_LONG
-                        ).show()
                     } else {
                         val errMsg = res.output.trim().removePrefix("SPEED_ERR").trim()
                             .ifEmpty { "Không tiêm được Speed Engine — hãy thử Gắn ô nhớ TimeScale" }
                         lastSpeedError = errMsg
                         renderSpeedUi()
-                        Toast.makeText(this@FloatingOverlayService, errMsg, Toast.LENGTH_LONG).show()
                     }
                 } finally {
                     menuBinding.btnSpeedEnableWrap.isEnabled = true
@@ -1694,7 +1591,7 @@ class FloatingOverlayService : Service() {
 
         menuBinding.btnSpeedDisableWrap.setOnClickListener {
             if (prefs.pid <= 0) {
-                Toast.makeText(this, "Chưa chọn tiến trình để tắt Hook", Toast.LENGTH_SHORT).show()
+                logConsole("Chưa chọn tiến trình để tắt Hook")
                 return@setOnClickListener
             }
             menuBinding.btnSpeedDisableWrap.isEnabled = false
@@ -1713,11 +1610,6 @@ class FloatingOverlayService : Service() {
 
                     menuBinding.etSpeedBindAddr.setText("")
                     renderSpeedUi()
-                    Toast.makeText(
-                        this@FloatingOverlayService,
-                        "Đã tắt Speed Engine an toàn (1x liên tục) — không treo app",
-                        Toast.LENGTH_SHORT
-                    ).show()
                 } finally {
                     menuBinding.btnSpeedDisableWrap.isEnabled = true
                     menuBinding.btnSpeedEnableWrap.isEnabled = true
@@ -1728,15 +1620,17 @@ class FloatingOverlayService : Service() {
         menuBinding.btnSpeedBindAddr.setOnClickListener {
             val addr = menuBinding.etSpeedBindAddr.text.toString().trim()
             if (addr.isEmpty()) {
-                Toast.makeText(this, "Nhập địa chỉ hex TimeScale (vd 0x7a123400)", Toast.LENGTH_SHORT).show()
+                lastSpeedError = "Nhập địa chỉ hex TimeScale (vd 0x7a123400)"
+                renderSpeedUi()
                 return@setOnClickListener
             }
             runDaemonCommand("speed_bind $addr f32") { out ->
                 if (out.startsWith("SPEED_BIND_OK")) {
-                    Toast.makeText(this, "⚡ Đã gắn TimeScale $addr — bấm 0.1x → 500x ngay!", Toast.LENGTH_SHORT).show()
+                    lastSpeedError = ""
                     refreshSpeedStatus()
                 } else {
-                    Toast.makeText(this, out.removePrefix("SPEED_ERR").trim(), Toast.LENGTH_LONG).show()
+                    lastSpeedError = out.removePrefix("SPEED_ERR").trim()
+                    renderSpeedUi()
                 }
             }
         }
@@ -1744,7 +1638,7 @@ class FloatingOverlayService : Service() {
         menuBinding.btnSpeedUnbindAddr.setOnClickListener {
             runDaemonCommand("speed_unbind") {
                 menuBinding.etSpeedBindAddr.setText("")
-                Toast.makeText(this, "Đã gỡ địa chỉ TimeScale", Toast.LENGTH_SHORT).show()
+                lastSpeedError = ""
                 refreshSpeedStatus()
             }
         }
@@ -1752,17 +1646,19 @@ class FloatingOverlayService : Service() {
         menuBinding.btnSpeedBindFromEditor.setOnClickListener {
             val first = freezeAdapter.getItems().firstOrNull()
             if (first == null) {
-                Toast.makeText(this, "Tab Editor đang trống — hãy tìm và thêm ô nhớ TimeScale vào Editor trước", Toast.LENGTH_SHORT).show()
+                lastSpeedError = "Tab Editor đang trống — hãy tìm và thêm ô nhớ TimeScale vào Editor trước"
+                renderSpeedUi()
                 return@setOnClickListener
             }
             val typeArg = first.typeName.ifBlank { "f32" }
             menuBinding.etSpeedBindAddr.setText(first.addrHex)
             runDaemonCommand("speed_bind ${first.addrHex} $typeArg") { out ->
                 if (out.startsWith("SPEED_BIND_OK")) {
-                    Toast.makeText(this, "⚡ Đã gắn ${first.addrHex} ($typeArg) làm TimeScale!", Toast.LENGTH_SHORT).show()
+                    lastSpeedError = ""
                     refreshSpeedStatus()
                 } else {
-                    Toast.makeText(this, out.removePrefix("SPEED_ERR").trim(), Toast.LENGTH_LONG).show()
+                    lastSpeedError = out.removePrefix("SPEED_ERR").trim()
+                    renderSpeedUi()
                 }
             }
         }
@@ -2047,7 +1943,7 @@ class FloatingOverlayService : Service() {
             val addr = selectedAddressForSheet ?: return@setOnClickListener
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("ram_addr", addr))
-            Toast.makeText(this, "Đã copy $addr", Toast.LENGTH_SHORT).show()
+            logConsole("Đã copy $addr")
             hideBuiltInKeyboard()
             menuBinding.actionSheetOverlay.visibility = View.GONE
         }
@@ -2055,7 +1951,7 @@ class FloatingOverlayService : Service() {
         menuBinding.btnApplyBatchEdit.setOnClickListener {
             val newVal = menuBinding.etBatchEditVal.text.toString().trim()
             if (newVal.isEmpty()) {
-                Toast.makeText(this, "Nhập giá trị mới", Toast.LENGTH_SHORT).show()
+                menuBinding.tvSheetSub.text = "Nhập giá trị mới"
                 return@setOnClickListener
             }
             hideBuiltInKeyboard()
@@ -2265,7 +2161,7 @@ class FloatingOverlayService : Service() {
         menuBinding.btnTypesOk.setOnClickListener {
             val chosen = typeOptions.filter { it.first.isChecked }.map { it.second }
             if (chosen.isEmpty()) {
-                Toast.makeText(this, "Vui lòng chọn ít nhất 1 kiểu dữ liệu", Toast.LENGTH_SHORT).show()
+                menuBinding.tvTypesSelectedCount.text = "Chọn ít nhất 1 kiểu!"
                 return@setOnClickListener
             }
             prefs.selectedTypesCsv = chosen.joinToString(",")
@@ -2425,12 +2321,11 @@ class FloatingOverlayService : Service() {
                 autoResolveAndStart()
                 return
             }
-            Toast.makeText(this, "Chưa gắn tiến trình! Chọn app ở tab Processes.", Toast.LENGTH_SHORT).show()
+            logConsole("Chưa gắn tiến trình! Chọn app ở tab Processes.")
             selectMainTab(0)
             return
         }
         if (isScanBusy) {
-            Toast.makeText(this, "Đang quét, vui lòng đợi...", Toast.LENGTH_SHORT).show()
             return
         }
         isScanBusy = true
@@ -2484,7 +2379,6 @@ class FloatingOverlayService : Service() {
                     onSuccess?.invoke(reply.output)
                 } else {
                     menuBinding.tvResultsCount.text = "Scan lỗi"
-                    Toast.makeText(this@FloatingOverlayService, reply.output.take(120), Toast.LENGTH_SHORT).show()
                 }
             } finally {
                 isScanBusy = false
@@ -2519,11 +2413,6 @@ class FloatingOverlayService : Service() {
                             cmdTrim.startsWith("write_first")
                         if (statefulCmd) {
                             logConsole("Engine vừa tự kết nối lại (PID ${prefs.pid}). Hãy bấm New Search lại.")
-                            Toast.makeText(
-                                this@FloatingOverlayService,
-                                "Engine vừa tự kết nối lại (PID ${prefs.pid}). Hãy bấm New Search lại.",
-                                Toast.LENGTH_SHORT
-                            ).show()
                             return@launch
                         }
                         reply = RamDaemonClient.sendSocketCommand(prefs.pid, prefs.token, command)
