@@ -136,6 +136,10 @@ int main(int argc, char **argv) {
         }
         return 1;
     }
+    if (argc >= 2 && strcmp(argv[1], "engine") == 0) {
+        printf("ENGINE=%s\n", kpm_status_string());
+        return 0;
+    }
 
     if (argc < 4) { usage(argv[0]); return 1; }
 

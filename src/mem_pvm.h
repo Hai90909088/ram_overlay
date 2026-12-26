@@ -4,7 +4,11 @@
 #include <stdint.h>
 #include <sys/types.h>
 
-// Doc/ghi 1 vung lien tuc qua user space syscall process_vm_readv/writev.
+// KPM (KernelPatch Module) Stealth Engine Detection & Status
+int kpm_is_available(void);
+const char *kpm_status_string(void);
+
+// Doc/ghi 1 vung lien tuc qua KPM Kernel stealth (neu kha dung) hoac user space syscall process_vm_readv/writev.
 ssize_t mem_read_pvm(pid_t pid, uint64_t addr, void *buf, size_t len);
 ssize_t mem_write_pvm(pid_t pid, uint64_t addr, const void *buf, size_t len);
 

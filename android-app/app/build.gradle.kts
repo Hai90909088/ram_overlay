@@ -176,6 +176,7 @@ tasks.register<Zip>("packageModuleZip") {
 
 afterEvaluate {
     tasks.findByName("assembleRelease")?.finalizedBy("packageModuleZip")
+    tasks.findByName("assembleDebug")?.finalizedBy("packageModuleZip")
 }
 
 dependencies {

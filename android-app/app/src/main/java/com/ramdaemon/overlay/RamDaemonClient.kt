@@ -464,9 +464,17 @@ object RamDaemonClient {
                     fi
                   done
                 fi
+                ENG_STATE="ROOT_DAEMON"
+                if [ -n "$bin" ] && [ -x "$bin" ]; then
+                  ENG_OUT=${'$'}("$bin" engine 2>/dev/null | grep "^ENGINE=")
+                  if [ -n "${'$'}ENG_OUT" ]; then
+                    ENG_STATE=${'$'}{ENG_OUT#ENGINE=}
+                  fi
+                fi
                 echo "INFO=uid=${'$'}(id -u 2>/dev/null) | SELinux=${'$'}(getenforce 2>/dev/null || echo unknown) | ctx=${'$'}(id -Z 2>/dev/null || echo unknown)"
                 echo "MOD=${'$'}MOD_STATE"
                 echo "LIB=${'$'}LIB_STATE"
+                echo "ENG=${'$'}ENG_STATE"
             """.trimIndent()
         )
         val lines = diag.output.lines()
@@ -474,8 +482,14 @@ object RamDaemonClient {
         val modLine = lines.firstOrNull { it.startsWith("MOD=") }?.removePrefix("MOD=")?.trim()
             ?: "CHƯA NẠP (Không kiểm tra được module)"
         val libLine = lines.firstOrNull { it.startsWith("LIB=") }?.removePrefix("LIB=")?.trim() ?: "Đã khóa"
+        val engLine = lines.firstOrNull { it.startsWith("ENG=") }?.removePrefix("ENG=")?.trim().orEmpty()
+        val engDisplay = if (engLine.contains("KERNEL_KPM")) {
+            "KERNEL TÀNG HÌNH (KPM Syscall 148)"
+        } else {
+            "ROOT DAEMON (Userspace PVM/mem)"
+        }
         val binDisplay = bin.ifBlank { "Đã khóa (Cần bật Module hoạt động)" }
-        return "$infoLine\nTrạng thái Module: $modLine\nCore Binary: $binDisplay\nTimeScale Core: $libLine | WorkDir: $workDir"
+        return "Chế độ: App UI điều khiển · Lõi: $engDisplay\n$infoLine\nTrạng thái Module: $modLine\nCore Binary: $binDisplay\nTimeScale Core: $libLine | WorkDir: $workDir"
     }
 
     private suspend fun isPidAliveForPackage(
