@@ -18,11 +18,6 @@ done
 if [ -n "$NATIVE_DIR" ]; then
     cp -f "$NATIVE_DIR/libsys_sync.so" module/system/bin/sys_sync
     cp -f "$NATIVE_DIR/libtime_sync.so" module/system/lib64/libtime_sync.so
-    mkdir -p module/zygisk
-    if [ -f "$NATIVE_DIR/libzygisk_module.so" ]; then
-        cp -f "$NATIVE_DIR/libzygisk_module.so" module/zygisk/arm64-v8a.so
-        chmod 0755 module/zygisk/arm64-v8a.so 2>/dev/null || true
-    fi
 fi
 
 chmod 0755 module/system/bin/sys_sync module/customize.sh module/service.sh module/uninstall.sh 2>/dev/null || true

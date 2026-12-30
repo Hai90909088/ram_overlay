@@ -46,18 +46,10 @@ if [ -f "$MODPATH/system/lib64/libtime_sync.so" ]; then
         chcon u:object_r:system_file:s0 "$MODPATH/system/lib64/libtime_sync.so" 2>/dev/null || true
     fi
 fi
-if [ -f "$MODPATH/zygisk/arm64-v8a.so" ]; then
-    set_perm "$MODPATH/zygisk/arm64-v8a.so" 0 0 0755
-    ui_print "- Da cai dat Zygisk Module (Zygisk Next/APatch/KSU): zygisk/arm64-v8a.so"
-fi
-if [ -d "$MODPATH/webroot" ]; then
-    set_perm_recursive "$MODPATH/webroot" 0 0 0755 0644
-    ui_print "- Da cai dat WebUI: quan ly app muc tieu trong APatch/KernelSU"
-fi
 set_perm "$MODPATH/service.sh" 0 0 0755
 
-echo "v3.0.0" > /data/adb/tmp/.sys_sync_ready
+echo "v2.1.0" > /data/adb/tmp/.sys_sync_ready
 chmod 0644 /data/adb/tmp/.sys_sync_ready 2>/dev/null
 
-ui_print "- Cai dat thanh cong System Sync Core Engine (Zygisk)!"
+ui_print "- Cai dat thanh cong System Sync Core Engine!"
 ui_print "- Hay mo app UI RamDaemon Overlay de dieu khien."

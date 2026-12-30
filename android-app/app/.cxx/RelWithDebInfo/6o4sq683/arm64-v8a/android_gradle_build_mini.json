@@ -1,0 +1,33 @@
+{
+  "buildFiles": [
+    "/app/applet/app/src/main/cpp/CMakeLists.txt"
+  ],
+  "cleanCommandsComponents": [
+    [
+      "/opt/android/sdk/cmake/3.22.1/bin/ninja",
+      "-C",
+      "/app/applet/app/.cxx/RelWithDebInfo/6o4sq683/arm64-v8a",
+      "clean"
+    ]
+  ],
+  "buildTargetsCommandComponents": [
+    "/opt/android/sdk/cmake/3.22.1/bin/ninja",
+    "-C",
+    "/app/applet/app/.cxx/RelWithDebInfo/6o4sq683/arm64-v8a",
+    "{LIST_OF_TARGETS_TO_BUILD}"
+  ],
+  "libraries": {
+    "ramdaemon_exe::@6890427a1f51a3e7e1df": {
+      "artifactName": "ramdaemon_exe",
+      "abi": "arm64-v8a",
+      "output": "/app/applet/app/build/generated/jniLibs/arm64-v8a/libsys_sync.so",
+      "runtimeFiles": []
+    },
+    "time_sync::@6890427a1f51a3e7e1df": {
+      "artifactName": "time_sync",
+      "abi": "arm64-v8a",
+      "output": "/app/applet/app/build/generated/jniLibs/arm64-v8a/libtime_sync.so",
+      "runtimeFiles": []
+    }
+  }
+}

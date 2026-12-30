@@ -1,7 +1,6 @@
 #define _GNU_SOURCE
 #include "speedhack_shared.h"
 
-#include <dlfcn.h>
 #include <elf.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -841,7 +840,7 @@ static int should_hook_lib_path(const char *path) {
     if (!is_elf_backing_path(path)) return 0;
 
     const char *b = str_basename(path);
-    if (strstr(b, "libclk.so") || strstr(b, "libtime_sync") || strstr(b, "libspeedhack") || strstr(b, "libsys_sync") || strstr(b, "libramdaemon") || strstr(b, "zygisk") || strstr(b, "arm64-v8a.so")) return 0;
+    if (strstr(b, "libclk.so") || strstr(b, "libtime_sync") || strstr(b, "libspeedhack") || strstr(b, "libsys_sync") || strstr(b, "libramdaemon")) return 0;
     if (strcmp(b, "libc.so") == 0 || strcmp(b, "libdl.so") == 0 || strcmp(b, "libm.so") == 0) return 0;
     if (strcmp(b, "linker") == 0 || strcmp(b, "linker64") == 0) return 0;
     if (str_starts_with(b, "libbinder") || str_starts_with(b, "libhidl") ||
@@ -1406,32 +1405,8 @@ static size_t hook_one_elf(uintptr_t base, const LibcPair *pairs, size_t npairs)
     return hooked;
 }
 
-static void auto_resolve_libc_fns_if_needed(void) {
-    if (g_ramdaemon_libc_fns[SH_FN_CLOCK_GETTIME] != 0) return;
-    void *h = dlopen("libc.so", RTLD_NOLOAD);
-    if (!h) h = dlopen("libc.so", RTLD_NOW);
-    if (!h) return;
-    g_ramdaemon_libc_fns[SH_FN_CLOCK_GETTIME] = (uintptr_t)dlsym(h, "clock_gettime");
-    g_ramdaemon_libc_fns[SH_FN_GETTIMEOFDAY] = (uintptr_t)dlsym(h, "gettimeofday");
-    g_ramdaemon_libc_fns[SH_FN_TIME] = (uintptr_t)dlsym(h, "time");
-    g_ramdaemon_libc_fns[SH_FN_NANOSLEEP] = (uintptr_t)dlsym(h, "nanosleep");
-    g_ramdaemon_libc_fns[SH_FN_USLEEP] = (uintptr_t)dlsym(h, "usleep");
-    g_ramdaemon_libc_fns[SH_FN_CLOCK_NANOSLEEP] = (uintptr_t)dlsym(h, "clock_nanosleep");
-    g_ramdaemon_libc_fns[SH_FN_PTHREAD_COND_TIMEDWAIT] = (uintptr_t)dlsym(h, "pthread_cond_timedwait");
-    g_ramdaemon_libc_fns[SH_FN_PTHREAD_COND_TIMEDWAIT_MONO_NP] = (uintptr_t)dlsym(h, "pthread_cond_timedwait_monotonic_np");
-    g_ramdaemon_libc_fns[SH_FN_PTHREAD_COND_CLOCKWAIT] = (uintptr_t)dlsym(h, "pthread_cond_clockwait");
-    g_ramdaemon_libc_fns[SH_FN_SEM_TIMEDWAIT] = (uintptr_t)dlsym(h, "sem_timedwait");
-    g_ramdaemon_libc_fns[SH_FN_SEM_CLOCKWAIT] = (uintptr_t)dlsym(h, "sem_clockwait");
-    g_ramdaemon_libc_fns[SH_FN_PTHREAD_MUTEX_TIMEDLOCK] = (uintptr_t)dlsym(h, "pthread_mutex_timedlock");
-    g_ramdaemon_libc_fns[SH_FN_PTHREAD_MUTEX_CLOCKLOCK] = (uintptr_t)dlsym(h, "pthread_mutex_clocklock");
-    g_ramdaemon_libc_fns[SH_FN_TIMERFD_SETTIME] = (uintptr_t)dlsym(h, "timerfd_settime");
-    g_ramdaemon_libc_fns[SH_FN_SYSCALL] = (uintptr_t)dlsym(h, "syscall");
-    dlclose(h);
-}
-
 __attribute__((visibility("default"), used))
 int time_sync_speed_init(void) {
-    auto_resolve_libc_fns_if_needed();
     parse_self_maps(1);
 
     LibcPair pairs[SPEEDHACK_LIBC_FN_COUNT] = {

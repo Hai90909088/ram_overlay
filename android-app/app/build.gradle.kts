@@ -51,8 +51,7 @@ android {
                 "**/libsys_sync.so",
                 "**/libtime_sync.so",
                 "**/libramdaemon.so",
-                "**/libspeedhack.so",
-                "**/libzygisk_module.so"
+                "**/libspeedhack.so"
             )
         }
     }
@@ -74,20 +73,9 @@ android {
 
     signingConfigs {
         create("debugConfig") {
-            val ksCandidates = listOf(
-                file("${rootDir}/debug.keystore"),
-                file("${rootDir}/../debug.keystore"),
-                file("${projectDir}/debug.keystore")
-            )
-            val ks = ksCandidates.firstOrNull { it.exists() }
-            if (ks != null) {
+            val ks = file("${rootDir}/debug.keystore")
+            if (ks.exists()) {
                 storeFile = ks
-                storePassword = "android"
-                keyAlias = "androiddebugkey"
-                keyPassword = "android"
-            } else {
-                val defaultDebugKs = File(System.getProperty("user.home"), ".android/debug.keystore")
-                storeFile = defaultDebugKs
                 storePassword = "android"
                 keyAlias = "androiddebugkey"
                 keyPassword = "android"
@@ -119,7 +107,7 @@ android {
             signingConfig = if (hasReleaseKeystore) {
                 signingConfigs.getByName("release")
             } else {
-                signingConfigs.getByName("debugConfig")
+                signingConfigs.getByName("debug")
             }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -165,7 +153,7 @@ tasks.register<Zip>("packageModuleZip") {
     destinationDirectory.set(targetZipFile.parentFile)
 
     from(modDir) {
-        exclude("system/bin/**", "system/lib64/**", "zygisk/**")
+        exclude("system/bin/**", "system/lib64/**")
     }
     from(generatedJniLibsDir.resolve("arm64-v8a")) {
         include("libsys_sync.so")
@@ -175,11 +163,6 @@ tasks.register<Zip>("packageModuleZip") {
     from(generatedJniLibsDir.resolve("arm64-v8a")) {
         include("libtime_sync.so")
         into("system/lib64")
-    }
-    from(generatedJniLibsDir.resolve("arm64-v8a")) {
-        include("libzygisk_module.so")
-        into("zygisk")
-        rename { "arm64-v8a.so" }
     }
 
     doLast {

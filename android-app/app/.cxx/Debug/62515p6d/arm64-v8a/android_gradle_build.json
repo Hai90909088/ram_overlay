@@ -21,21 +21,14 @@
       "toolchain": "toolchain",
       "abi": "arm64-v8a",
       "artifactName": "ramdaemon_exe",
-      "output": "/app/applet/android-app/app/build/generated/jniLibs/arm64-v8a/libsys_sync.so",
+      "output": "/app/applet/android-app/app/build/generated/jniLibs/arm64-v8a/libramdaemon.so",
       "runtimeFiles": []
     },
-    "time_sync::@6890427a1f51a3e7e1df": {
+    "speedhack::@6890427a1f51a3e7e1df": {
       "toolchain": "toolchain",
       "abi": "arm64-v8a",
-      "artifactName": "time_sync",
-      "output": "/app/applet/android-app/app/build/generated/jniLibs/arm64-v8a/libtime_sync.so",
-      "runtimeFiles": []
-    },
-    "zygisk_module::@6890427a1f51a3e7e1df": {
-      "toolchain": "toolchain",
-      "abi": "arm64-v8a",
-      "artifactName": "zygisk_module",
-      "output": "/app/applet/android-app/app/build/generated/jniLibs/arm64-v8a/libzygisk_module.so",
+      "artifactName": "speedhack",
+      "output": "/app/applet/android-app/app/build/generated/jniLibs/arm64-v8a/libspeedhack.so",
       "runtimeFiles": []
     }
   },
@@ -48,7 +41,5 @@
   "cFileExtensions": [
     "c"
   ],
-  "cppFileExtensions": [
-    "cpp"
-  ]
+  "cppFileExtensions": []
 }
