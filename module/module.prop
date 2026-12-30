@@ -3,4 +3,4 @@ name=System Sync Engine (Zygisk)
 version=v3.0.0
 versionCode=300
 author=System
-description=Core Engine with Zygisk support (Zygisk Next / APatch / KernelSU / Magisk) + sys_sync daemon. Zero-ptrace stealth injection and overlay control.
+description=Core Engine with Zygisk support (Zygisk Next / APatch / KernelSU) + WebUI for package selection + sys_sync daemon. Zero-ptrace stealth injection.

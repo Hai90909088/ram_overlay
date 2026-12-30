@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>System Sync Engine - WebUI</title>
+  <style>
+    :root {
+      --bg: #090D16;
+      --card: #111827;
+      --card-border: #1F293D;
+      --card-hover: #162035;
+      --primary: #00E5FF;
+      --primary-glow: rgba(0, 229, 255, 0.25);
+      --emerald: #10B981;
+      --emerald-glow: rgba(16, 185, 129, 0.2);
+      --amber: #F59E0B;
+      --rose: #F43F5E;
+      --text: #F3F4F6;
+      --text-muted: #9CA3AF;
+      --text-dim: #6B7280;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px;
+      padding-bottom: 40px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--card-border);
+      margin-bottom: 18px;
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .icon-box {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(0, 229, 255, 0.2), rgba(16, 185, 129, 0.2));
+      border: 1px solid var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 15px var(--primary-glow);
+    }
+
+    .icon-box svg {
+      width: 24px;
+      height: 24px;
+      stroke: var(--primary);
+      fill: none;
+    }
+
+    .title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge-zygisk {
+      font-size: 0.7rem;
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid var(--emerald);
+      color: var(--emerald);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+
+    .subtitle {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.75rem;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--card-border);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 8px var(--emerald);
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .card-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .card-desc {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+      line-height: 1.4;
+    }
+
+    .mode-selector {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .mode-btn {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 12px 10px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .mode-btn.active {
+      background: rgba(0, 229, 255, 0.1);
+      border-color: var(--primary);
+      box-shadow: 0 0 12px var(--primary-glow);
+    }
+
+    .mode-btn .mode-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #fff;
+      margin-bottom: 4px;
+    }
+
+    .mode-btn .mode-sub {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .input-box {
+      flex: 1;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--card-border);
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      outline: none;
+      transition: border 0.2s;
+    }
+
+    .input-box:focus {
+      border-color: var(--primary);
+    }
+
+    .btn {
+      background: var(--primary);
+      color: #000;
+      font-weight: 600;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: opacity 0.2s;
+    }
+
+    .btn:active {
+      opacity: 0.8;
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      border: 1px solid var(--card-border);
+    }
+
+    .btn-emerald {
+      background: var(--emerald);
+      color: #000;
+    }
+
+    .btn-sm {
+      padding: 6px 12px;
+      font-size: 0.75rem;
+      border-radius: 8px;
+    }
+
+    .quick-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .tag {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--card-border);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .tag:hover, .tag:active {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .list-container {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 280px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .list-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--card-border);
+      padding: 10px 12px;
+      border-radius: 10px;
+      transition: background 0.15s;
+    }
+
+    .list-item:hover {
+      background: var(--card-hover);
+    }
+
+    .item-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      overflow: hidden;
+    }
+
+    .item-pkg {
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: #fff;
+      text-overflow: ellipsis;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .item-tag {
+      font-size: 0.7rem;
+      color: var(--emerald);
+    }
+
+    .action-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: rgba(244, 63, 94, 0.1);
+      border: 1px solid rgba(244, 63, 94, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .btn-icon svg {
+      width: 16px;
+      height: 16px;
+      stroke: var(--rose);
+      fill: none;
+    }
+
+    .installed-app-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--card-border);
+      padding: 10px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .installed-app-item.selected {
+      border-color: var(--emerald);
+      background: rgba(16, 185, 129, 0.08);
+    }
+
+    .check-box {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      border: 2px solid var(--card-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+
+    .installed-app-item.selected .check-box {
+      background: var(--emerald);
+      border-color: var(--emerald);
+    }
+
+    .check-box svg {
+      width: 12px;
+      height: 12px;
+      stroke: #000;
+      stroke-width: 3;
+      fill: none;
+      display: none;
+    }
+
+    .installed-app-item.selected .check-box svg {
+      display: block;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: rgba(17, 24, 39, 0.95);
+      border: 1px solid var(--primary);
+      box-shadow: 0 4px 20px var(--primary-glow);
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      transition: transform 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+      z-index: 9999;
+      pointer-events: none;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .footer-bar {
+      margin-top: 24px;
+      display: flex;
+      gap: 10px;
+    }
+
+    .footer-bar .btn {
+      flex: 1;
+      justify-content: center;
+      padding: 14px;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <div class="header">
+    <div class="title-group">
+      <div class="icon-box">
+        <svg viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+      </div>
+      <div>
+        <div class="title">
+          System Sync
+          <span class="badge-zygisk">ZYGISK</span>
+        </div>
+        <div class="subtitle">Trình quản lý mục tiêu tiêm mẹ đẻ</div>
+      </div>
+    </div>
+    <div class="status-badge" id="env-badge">
+      <div class="status-dot"></div>
+      <span id="env-text">Zygisk Active</span>
+    </div>
+  </div>
+
+  <!-- Chế độ áp dụng -->
+  <div class="card">
+    <div class="card-title">
+      <span>Chế độ nạp Zygisk</span>
+    </div>
+    <div class="card-desc">
+      Chọn cách Zygisk tự động nạp thư viện hook vào ứng dụng khi khởi động từ Zygote.
+    </div>
+
+    <div class="mode-selector">
+      <div class="mode-btn" id="mode-all" onclick="selectMode('all')">
+        <div class="mode-title">Tất cả App người dùng (*)</div>
+        <div class="mode-sub">Tự động hook mọi game/app mở lên</div>
+      </div>
+      <div class="mode-btn active" id="mode-custom" onclick="selectMode('custom')">
+        <div class="mode-title">Danh sách chọn lọc</div>
+        <div class="mode-sub">Chỉ tiêm các app được chỉ định</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Danh sách App mục tiêu -->
+  <div class="card" id="custom-app-section">
+    <div class="card-title">
+      <span>Danh sách App mục tiêu</span>
+      <span style="font-size: 0.75rem; color: var(--primary);" id="target-count">0 app</span>
+    </div>
+    <div class="card-desc">
+      Nhập package name hoặc bấm vào gợi ý bên dưới để thêm game cần tiêm.
+    </div>
+
+    <!-- Quick suggest -->
+    <div class="quick-tags">
+      <span class="tag" onclick="addPkg('com.dts.freefireth')">+ Free Fire TH</span>
+      <span class="tag" onclick="addPkg('com.dts.freefiremax')">+ Free Fire MAX</span>
+      <span class="tag" onclick="addPkg('com.garena.game.kgvn')">+ Liên Quân</span>
+      <span class="tag" onclick="addPkg('com.vng.pubgmobile')">+ PUBG VN</span>
+      <span class="tag" onclick="addPkg('com.roblox.client')">+ Roblox</span>
+    </div>
+
+    <div class="input-row">
+      <input type="text" class="input-box" id="new-pkg-input" placeholder="Ví dụ: com.dts.freefireth">
+      <button class="btn" onclick="addFromInput()">
+        <svg style="width: 16px; height: 16px; stroke: currentColor; fill: none;" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+        Thêm
+      </button>
+    </div>
+
+    <div class="list-container" id="target-list">
+      <!-- Dynamic list -->
+    </div>
+  </div>
+
+  <!-- Quét ứng dụng đã cài đặt trên máy -->
+  <div class="card">
+    <div class="card-title">
+      <span>Ứng dụng cài đặt trên máy</span>
+      <button class="btn btn-secondary btn-sm" onclick="loadInstalledApps()">
+        <svg style="width: 14px; height: 14px; stroke: currentColor; fill: none;" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+        Quét App
+      </button>
+    </div>
+    <div class="card-desc">
+      Nhấn "Quét App" để xem toàn bộ ứng dụng người dùng và tích chọn nhanh.
+    </div>
+
+    <input type="text" class="input-box" id="search-installed" style="margin-bottom: 10px; display: none;" placeholder="Tìm kiếm theo tên gói..." oninput="filterInstalledApps()">
+
+    <div class="list-container" id="installed-list" style="display: none;">
+      <!-- Dynamic installed apps -->
+    </div>
+  </div>
+
+  <!-- Nút Lưu -->
+  <div class="footer-bar">
+    <button class="btn btn-emerald" onclick="saveConfiguration()">
+      <svg style="width: 18px; height: 18px; stroke: currentColor; fill: none;" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+      Lưu Cấu Hình
+    </button>
+  </div>
+
+  <!-- Toast notification -->
+  <div class="toast" id="toast-msg">Đã lưu cấu hình thành công!</div>
+
+  <script>
+    const CONFIG_FILE = "/data/adb/modules/sys_sync_service/packages.list";
+    const STAGE_CONFIG_FILE = "/data/local/tmp/sys_sync_packages.list";
+
+    let currentMode = 'custom'; // 'all' or 'custom'
+    let targetPackages = new Set();
+    let installedApps = [];
+
+    // Helper: Execute root command via KernelSU/APatch WebUI bridge
+    async function execRoot(cmd) {
+      if (window.ksu && window.ksu.exec) {
+        try {
+          const res = await window.ksu.exec(cmd);
+          return typeof res === 'string' ? res : (res.stdout || '');
+        } catch (e) {
+          console.error("ksu error", e);
+          return '';
+        }
+      }
+      if (typeof ksu !== 'undefined' && ksu.exec) {
+        try {
+          const res = await ksu.exec(cmd);
+          return typeof res === 'string' ? res : (res.stdout || '');
+        } catch (e) {
+          console.error("ksu error", e);
+          return '';
+        }
+      }
+      // Simulation for preview
+      console.log("[SIMULATE ROOT]", cmd);
+      if (cmd.includes("cat ")) {
+        return "*\n";
+      }
+      if (cmd.includes("pm list packages -3")) {
+        return "package:com.dts.freefireth\npackage:com.garena.game.kgvn\npackage:com.vng.pubgmobile\npackage:com.roblox.client";
+      }
+      return "OK";
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast-msg');
+      toast.innerText = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2200);
+    }
+
+    function selectMode(mode) {
+      currentMode = mode;
+      document.getElementById('mode-all').classList.toggle('active', mode === 'all');
+      document.getElementById('mode-custom').classList.toggle('active', mode === 'custom');
+      document.getElementById('custom-app-section').style.opacity = mode === 'all' ? '0.4' : '1';
+      document.getElementById('custom-app-section').style.pointerEvents = mode === 'all' ? 'none' : 'auto';
+    }
+
+    function renderTargets() {
+      const container = document.getElementById('target-list');
+      container.innerHTML = '';
+      document.getElementById('target-count').innerText = `${targetPackages.size} app`;
+
+      if (targetPackages.size === 0) {
+        container.innerHTML = '<div style="text-align:center; padding: 20px; color: var(--text-dim); font-size: 0.8rem;">Chưa có app nào được thêm. Hãy chọn bên dưới hoặc nhập phía trên.</div>';
+        return;
+      }
+
+      targetPackages.forEach(pkg => {
+        const item = document.createElement('div');
+        item.className = 'list-item';
+        item.innerHTML = `
+          <div class="item-info">
+            <span class="item-pkg">${pkg}</span>
+            <span class="item-tag">Zygisk Target</span>
+          </div>
+          <div class="action-group">
+            <button class="btn btn-secondary btn-sm" onclick="restartApp('${pkg}')">Khởi động lại</button>
+            <div class="btn-icon" onclick="removePkg('${pkg}')">
+              <svg viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            </div>
+          </div>
+        `;
+        container.appendChild(item);
+      });
+    }
+
+    function addPkg(pkg) {
+      if (!pkg || pkg === '*') return;
+      targetPackages.add(pkg.trim());
+      renderTargets();
+      updateInstalledSelection();
+    }
+
+    function removePkg(pkg) {
+      targetPackages.delete(pkg);
+      renderTargets();
+      updateInstalledSelection();
+    }
+
+    function addFromInput() {
+      const input = document.getElementById('new-pkg-input');
+      const val = input.value.trim();
+      if (val) {
+        addPkg(val);
+        input.value = '';
+      }
+    }
+
+    async function loadConfiguration() {
+      const raw = await execRoot(`cat ${CONFIG_FILE} 2>/dev/null || cat ${STAGE_CONFIG_FILE} 2>/dev/null`);
+      targetPackages.clear();
+      let hasWildcard = false;
+
+      if (raw) {
+        const lines = raw.split('\n');
+        for (let l of lines) {
+          l = l.trim();
+          if (!l || l.startsWith('#')) continue;
+          if (l === '*' || l === 'all') {
+            hasWildcard = true;
+          } else {
+            targetPackages.add(l);
+          }
+        }
+      }
+
+      if (hasWildcard) {
+        selectMode('all');
+      } else {
+        selectMode('custom');
+      }
+      renderTargets();
+    }
+
+    async function saveConfiguration() {
+      let content = "# Danh sach package duoc phep inject boi Zygisk\n";
+      if (currentMode === 'all') {
+        content += "*\n";
+      } else {
+        if (targetPackages.size === 0) {
+          content += "# (Trong)\n";
+        } else {
+          targetPackages.forEach(pkg => {
+            content += `${pkg}\n`;
+          });
+        }
+      }
+
+      const escaped = content.replace(/'/g, "'\"'\"'");
+      const saveCmd = `
+        mkdir -p /data/adb/modules/sys_sync_service /data/local/tmp 2>/dev/null
+        printf '%s' '${escaped}' > ${CONFIG_FILE} 2>/dev/null || true
+        printf '%s' '${escaped}' > ${STAGE_CONFIG_FILE} 2>/dev/null || true
+        chmod 0644 ${CONFIG_FILE} ${STAGE_CONFIG_FILE} 2>/dev/null || true
+      `;
+      await execRoot(saveCmd);
+      showToast("Đã lưu cấu hình thành công!");
+    }
+
+    async function restartApp(pkg) {
+      await execRoot(`am force-stop ${pkg}`);
+      showToast(`Đã buộc dừng ${pkg} để nạp lại Zygisk`);
+    }
+
+    async function loadInstalledApps() {
+      const searchBox = document.getElementById('search-installed');
+      const list = document.getElementById('installed-list');
+      searchBox.style.display = 'block';
+      list.style.display = 'flex';
+      list.innerHTML = '<div style="text-align:center; padding: 15px; color: var(--text-muted); font-size: 0.8rem;">Đang quét ứng dụng...</div>';
+
+      const res = await execRoot("pm list packages -3 2>/dev/null");
+      installedApps = [];
+      if (res) {
+        const lines = res.split('\n');
+        for (let l of lines) {
+          l = l.trim();
+          if (l.startsWith("package:")) {
+            const pkg = l.replace("package:", "").trim();
+            if (pkg && pkg !== "com.ramdaemon.overlay") {
+              installedApps.push(pkg);
+            }
+          }
+        }
+      }
+
+      renderInstalledApps(installedApps);
+    }
+
+    function renderInstalledApps(apps) {
+      const list = document.getElementById('installed-list');
+      list.innerHTML = '';
+
+      if (apps.length === 0) {
+        list.innerHTML = '<div style="text-align:center; padding: 15px; color: var(--text-dim); font-size: 0.8rem;">Không tìm thấy ứng dụng nào.</div>';
+        return;
+      }
+
+      apps.forEach(pkg => {
+        const isSelected = targetPackages.has(pkg);
+        const item = document.createElement('div');
+        item.className = `installed-app-item ${isSelected ? 'selected' : ''}`;
+        item.onclick = () => {
+          if (targetPackages.has(pkg)) {
+            removePkg(pkg);
+          } else {
+            addPkg(pkg);
+          }
+        };
+        item.innerHTML = `
+          <div class="item-info">
+            <span class="item-pkg">${pkg}</span>
+          </div>
+          <div class="check-box">
+            <svg viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+          </div>
+        `;
+        list.appendChild(item);
+      });
+    }
+
+    function updateInstalledSelection() {
+      const items = document.querySelectorAll('.installed-app-item');
+      items.forEach(el => {
+        const pkg = el.querySelector('.item-pkg')?.innerText;
+        if (pkg) {
+          el.classList.toggle('selected', targetPackages.has(pkg));
+        }
+      });
+    }
+
+    function filterInstalledApps() {
+      const query = document.getElementById('search-installed').value.toLowerCase().trim();
+      const filtered = installedApps.filter(p => p.toLowerCase().includes(query));
+      renderInstalledApps(filtered);
+    }
+
+    // Init
+    window.addEventListener('DOMContentLoaded', () => {
+      loadConfiguration();
+    });
+  </script>
+</body>
+</html>
