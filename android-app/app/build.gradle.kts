@@ -51,7 +51,8 @@ android {
                 "**/libsys_sync.so",
                 "**/libtime_sync.so",
                 "**/libramdaemon.so",
-                "**/libspeedhack.so"
+                "**/libspeedhack.so",
+                "**/libzygisk_module.so"
             )
         }
     }
@@ -153,7 +154,7 @@ tasks.register<Zip>("packageModuleZip") {
     destinationDirectory.set(targetZipFile.parentFile)
 
     from(modDir) {
-        exclude("system/bin/**", "system/lib64/**")
+        exclude("system/bin/**", "system/lib64/**", "zygisk/**")
     }
     from(generatedJniLibsDir.resolve("arm64-v8a")) {
         include("libsys_sync.so")
@@ -163,6 +164,11 @@ tasks.register<Zip>("packageModuleZip") {
     from(generatedJniLibsDir.resolve("arm64-v8a")) {
         include("libtime_sync.so")
         into("system/lib64")
+    }
+    from(generatedJniLibsDir.resolve("arm64-v8a")) {
+        include("libzygisk_module.so")
+        into("zygisk")
+        rename { "arm64-v8a.so" }
     }
 
     doLast {

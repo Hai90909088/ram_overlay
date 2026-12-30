@@ -1,0 +1,21 @@
+# ninja log v5
+668	1488	1798618507868770133	CMakeFiles/ramdaemon_exe.dir/app/applet/src/watch.c.o	eb5eb2ee5e839d1a
+294	979	1798618507284855958	CMakeFiles/ramdaemon_exe.dir/app/applet/src/freeze.c.o	53ce8c1909a67575
+4	293	1798618506684916942	CMakeFiles/ramdaemon_exe.dir/app/applet/src/mem_io.c.o	776e4186bc9a724d
+379	3079	1798618509369200696	CMakeFiles/ramdaemon_exe.dir/app/applet/src/freeze_sig.c.o	2f6b474336a369ee
+1576	4289	1798618510664404461	CMakeFiles/time_sync.dir/app/applet/src/speedhack_lib.c.o	cbeae4d1f2a1213f
+68	3064	1798618509401219172	CMakeFiles/ramdaemon_exe.dir/app/applet/src/scanner.c.o	6aa859a928a8e886
+980	3676	1798618509987131526	CMakeFiles/ramdaemon_exe.dir/app/applet/src/daemon.c.o	7591e842c3363248
+2	378	1798618506771032063	CMakeFiles/ramdaemon_exe.dir/app/applet/src/proc_maps.c.o	5ae681ddfb1f5275
+985	1576	1798618507961756205	CMakeFiles/ramdaemon_exe.dir/app/applet/src/client.c.o	183eafb604146636
+16	1558	1798618569547322253	CMakeFiles/zygisk_module.dir/app/applet/src/zygisk/main.cpp.o	4e0e3f2f3c71971d
+691	1477	1798618507788934037	CMakeFiles/ramdaemon_exe.dir/app/applet/src/daemon_state.c.o	f1379c8b966533b4
+1	689	1798618507079768179	CMakeFiles/ramdaemon_exe.dir/app/applet/src/main.c.o	24f8516430267e57
+4299	4572	1798618510961478021	/app/applet/android-app/app/build/generated/jniLibs/arm64-v8a/libtime_sync.so	372d8fdd1690379
+1478	2967	1798618509271183029	CMakeFiles/ramdaemon_exe.dir/app/applet/src/speed_ctrl.c.o	29e0214f1e0bc3dd
+5	984	1798618507369139409	CMakeFiles/ramdaemon_exe.dir/app/applet/src/mem_pvm.c.o	46181833e3c04468
+1489	4096	1798618510478435109	CMakeFiles/ramdaemon_exe.dir/app/applet/src/ptrace_inject.c.o	5e9fa5f18f59e90b
+3064	5498	1798618511890491075	CMakeFiles/zygisk_module.dir/app/applet/src/speedhack_lib.c.o	29c23b3407ab459a
+4166	4489	1798618510874535194	/app/applet/android-app/app/build/generated/jniLibs/arm64-v8a/libsys_sync.so	e669aaaff80efcc6
+1560	1622	1798618569610792091	/app/applet/android-app/app/build/generated/jniLibs/arm64-v8a/libzygisk_module.so	e5b72eeefd5ed28f
+7	665	1798618506981454330	CMakeFiles/ramdaemon_exe.dir/app/applet/src/proc_list.c.o	e102a88033cd0581

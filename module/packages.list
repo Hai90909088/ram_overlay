@@ -1,0 +1,6 @@
+# Danh sach package duoc phep inject boi Zygisk
+# Moi dong mot package name, vi du:
+# com.garena.game.kgvn
+# com.dts.freefireth
+# Hoac '*' de tu dong cho phep tat ca cac app nguoi dung
+*

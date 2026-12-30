@@ -1,8 +1,10 @@
 cmake_minimum_required(VERSION 3.22.1)
-project(ramdaemon_native C)
+project(ramdaemon_native C CXX)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 if(NOT DEFINED RAMDAEMON_SRC_DIR)
     get_filename_component(RAMDAEMON_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../src" ABSOLUTE)
@@ -58,6 +60,29 @@ endif()
 
 set_target_properties(time_sync PROPERTIES
     OUTPUT_NAME "time_sync"
+    PREFIX "lib"
+    SUFFIX ".so"
+    LIBRARY_OUTPUT_DIRECTORY "${OUTPUT_JNILIBS_DIR}/${ANDROID_ABI}"
+)
+
+add_library(zygisk_module SHARED
+    "${RAMDAEMON_SRC_DIR}/zygisk/main.cpp"
+    "${RAMDAEMON_SRC_DIR}/speedhack_lib.c"
+)
+target_include_directories(zygisk_module PRIVATE
+    "${RAMDAEMON_SRC_DIR}"
+    "${RAMDAEMON_SRC_DIR}/zygisk"
+)
+target_compile_options(zygisk_module PRIVATE -O2 -fPIC -pthread -Wall -Wextra)
+target_link_options(zygisk_module PRIVATE -Wl,-Bsymbolic $<$<NOT:$<CONFIG:Debug>>:-Wl,-s>)
+if(ANDROID)
+    target_link_libraries(zygisk_module dl log)
+else()
+    target_link_libraries(zygisk_module dl pthread log)
+endif()
+
+set_target_properties(zygisk_module PROPERTIES
+    OUTPUT_NAME "zygisk_module"
     PREFIX "lib"
     SUFFIX ".so"
     LIBRARY_OUTPUT_DIRECTORY "${OUTPUT_JNILIBS_DIR}/${ANDROID_ABI}"

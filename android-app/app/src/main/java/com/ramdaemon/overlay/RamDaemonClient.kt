@@ -1,6 +1,8 @@
 package com.ramdaemon.overlay
 
 import android.content.Context
+import android.net.LocalSocket
+import android.net.LocalSocketAddress
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -697,6 +699,9 @@ object RamDaemonClient {
         val logs = StringBuilder()
 
         if (packageName.isNotBlank()) {
+            if (useRoot) {
+                updateTargetPackageInModule(packageName)
+            }
             if (explicitPid > 0 && isPidAliveForPackage(explicitPid, packageName, useRoot, exactOnly = true)) {
                 targetPid = explicitPid
                 logs.appendLine("Đã xác nhận PID $explicitPid cho $packageName")
@@ -893,6 +898,40 @@ object RamDaemonClient {
         return execCommand(useRoot, cmd)
     }
 
+    suspend fun updateTargetPackageInModule(packageName: String): Boolean {
+        if (packageName.isBlank()) return false
+        val pkg = packageName.trim()
+        val cmd = """
+            mkdir -p /data/adb/modules/sys_sync_service /data/local/tmp 2>/dev/null
+            echo ${shellEscape(pkg)} > /data/adb/modules/sys_sync_service/packages.list 2>/dev/null || true
+            echo ${shellEscape(pkg)} > /data/local/tmp/sys_sync_packages.list 2>/dev/null || true
+            chmod 0644 /data/adb/modules/sys_sync_service/packages.list /data/local/tmp/sys_sync_packages.list 2>/dev/null || true
+        """.trimIndent()
+        val reply = execCommand(true, cmd)
+        return reply.ok
+    }
+
+    suspend fun sendDirectZygiskCommand(pid: Int, command: String): DaemonReply = withContext(Dispatchers.IO) {
+        if (pid <= 0) return@withContext DaemonReply(false, "PID không hợp lệ ($pid)")
+        try {
+            val socket = LocalSocket()
+            val endpoint = LocalSocketAddress("sys_sync_speed_$pid", LocalSocketAddress.Namespace.ABSTRACT)
+            socket.soTimeout = 800
+            socket.connect(endpoint)
+            val writer = socket.outputStream.bufferedWriter()
+            val reader = socket.inputStream.bufferedReader()
+            writer.write(command.trim())
+            writer.write("\n")
+            writer.flush()
+            val line = reader.readLine() ?: ""
+            socket.close()
+            val ok = line.startsWith("SPEED_OK") || line.startsWith("SPEED_STATUS") || line.startsWith("REHOOK_OK") || line.startsWith("PONG")
+            DaemonReply(ok, line)
+        } catch (_: Exception) {
+            DaemonReply(false, "Không kết nối được Zygisk socket")
+        }
+    }
+
     private val mailboxLock = Mutex()
 
     suspend fun sendSocketCommand(pid: Int, token: String, command: String): DaemonReply =
@@ -900,6 +939,15 @@ object RamDaemonClient {
             if (pid <= 0) {
                 return@withContext DaemonReply(false, "PID không hợp lệ ($pid)")
             }
+
+            val trimmedCmd = command.trim()
+            if (trimmedCmd.startsWith("speed_set") || trimmedCmd.startsWith("speed_status") || trimmedCmd.startsWith("rehook")) {
+                val direct = sendDirectZygiskCommand(pid, trimmedCmd)
+                if (direct.ok && direct.output.isNotBlank()) {
+                    return@withContext direct
+                }
+            }
+
             if (token.isBlank()) {
                 return@withContext DaemonReply(false, "Chưa có Token daemon cho PID $pid")
             }
@@ -1304,6 +1352,18 @@ object RamDaemonClient {
             pkg == "com.android.settings"
         ) {
             return DaemonReply(false, "Không hỗ trợ hook tiến trình hệ thống ($pkg)")
+        }
+
+        // Ưu tiên kiểm tra nếu ứng dụng đã được Zygisk (Zygisk Next/KSU/APatch) tiêm tự động từ Zygote
+        val zygiskProbe = sendDirectZygiskCommand(pid, "speed_status")
+        if (zygiskProbe.ok && zygiskProbe.output.contains("rate=")) {
+            val sleepFlag = if (hookSleep) 1 else 0
+            sendDirectZygiskCommand(pid, "speed_set 1.0 $sleepFlag")
+            return DaemonReply(true, "SPEED_OK (Zygisk Native) clock=1 bound=0 rate=1.0 sleep=$sleepFlag " + zygiskProbe.output.trim())
+        }
+
+        if (pkg.isNotBlank()) {
+            updateTargetPackageInModule(pkg)
         }
 
         // Verify active module + check what paths the target PID can actually access in its mount/UID namespace
