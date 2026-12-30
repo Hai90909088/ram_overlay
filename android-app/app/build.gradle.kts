@@ -74,9 +74,20 @@ android {
 
     signingConfigs {
         create("debugConfig") {
-            val ks = file("${rootDir}/debug.keystore")
-            if (ks.exists()) {
+            val ksCandidates = listOf(
+                file("${rootDir}/debug.keystore"),
+                file("${rootDir}/../debug.keystore"),
+                file("${projectDir}/debug.keystore")
+            )
+            val ks = ksCandidates.firstOrNull { it.exists() }
+            if (ks != null) {
                 storeFile = ks
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            } else {
+                val defaultDebugKs = File(System.getProperty("user.home"), ".android/debug.keystore")
+                storeFile = defaultDebugKs
                 storePassword = "android"
                 keyAlias = "androiddebugkey"
                 keyPassword = "android"

@@ -71,7 +71,17 @@
 },
 {
   "directory": "/app/applet/android-app/app/.cxx/Debug/62515p6d/arm64-v8a",
-  "command": "/opt/android/sdk/ndk/26.3.11579264/toolchains/llvm/prebuilt/linux-x86_64/bin/clang --target=aarch64-none-linux-android26 --sysroot=/opt/android/sdk/ndk/26.3.11579264/toolchains/llvm/prebuilt/linux-x86_64/sysroot -Dspeedhack_EXPORTS -I/app/applet/src -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -Wformat -Werror=format-security  -fno-limit-debug-info  -fPIC -O2 -fPIC -pthread -Wall -Wextra -std=gnu11 -o CMakeFiles/speedhack.dir/app/applet/src/speedhack_lib.c.o -c /app/applet/src/speedhack_lib.c",
+  "command": "/opt/android/sdk/ndk/26.3.11579264/toolchains/llvm/prebuilt/linux-x86_64/bin/clang --target=aarch64-none-linux-android26 --sysroot=/opt/android/sdk/ndk/26.3.11579264/toolchains/llvm/prebuilt/linux-x86_64/sysroot -Dtime_sync_EXPORTS -I/app/applet/src -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -Wformat -Werror=format-security  -fno-limit-debug-info  -fPIC -O2 -fPIC -pthread -Wall -Wextra -std=gnu11 -o CMakeFiles/time_sync.dir/app/applet/src/speedhack_lib.c.o -c /app/applet/src/speedhack_lib.c",
+  "file": "/app/applet/src/speedhack_lib.c"
+},
+{
+  "directory": "/app/applet/android-app/app/.cxx/Debug/62515p6d/arm64-v8a",
+  "command": "/opt/android/sdk/ndk/26.3.11579264/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ --target=aarch64-none-linux-android26 --sysroot=/opt/android/sdk/ndk/26.3.11579264/toolchains/llvm/prebuilt/linux-x86_64/sysroot -Dzygisk_module_EXPORTS -I/app/applet/src -I/app/applet/src/zygisk -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -Wformat -Werror=format-security   -fno-limit-debug-info  -fPIC -O2 -fPIC -pthread -Wall -Wextra -std=gnu++17 -o CMakeFiles/zygisk_module.dir/app/applet/src/zygisk/main.cpp.o -c /app/applet/src/zygisk/main.cpp",
+  "file": "/app/applet/src/zygisk/main.cpp"
+},
+{
+  "directory": "/app/applet/android-app/app/.cxx/Debug/62515p6d/arm64-v8a",
+  "command": "/opt/android/sdk/ndk/26.3.11579264/toolchains/llvm/prebuilt/linux-x86_64/bin/clang --target=aarch64-none-linux-android26 --sysroot=/opt/android/sdk/ndk/26.3.11579264/toolchains/llvm/prebuilt/linux-x86_64/sysroot -Dzygisk_module_EXPORTS -I/app/applet/src -I/app/applet/src/zygisk -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -Wformat -Werror=format-security  -fno-limit-debug-info  -fPIC -O2 -fPIC -pthread -Wall -Wextra -std=gnu11 -o CMakeFiles/zygisk_module.dir/app/applet/src/speedhack_lib.c.o -c /app/applet/src/speedhack_lib.c",
   "file": "/app/applet/src/speedhack_lib.c"
 }
 ]

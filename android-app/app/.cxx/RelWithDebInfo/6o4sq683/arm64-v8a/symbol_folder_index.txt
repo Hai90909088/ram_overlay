@@ -1,1 +1,0 @@
-/app/applet/app/build/intermediates/cxx/RelWithDebInfo/6o4sq683/obj/arm64-v8a

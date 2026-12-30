@@ -1,0 +1,78 @@
+{
+	"configurations" : 
+	[
+		{
+			"directories" : 
+			[
+				{
+					"build" : ".",
+					"jsonFile" : "directory-.-Debug-f5ebdc15457944623624.json",
+					"minimumCMakeVersion" : 
+					{
+						"string" : "3.6.0"
+					},
+					"projectIndex" : 0,
+					"source" : ".",
+					"targetIndexes" : 
+					[
+						0,
+						1,
+						2
+					]
+				}
+			],
+			"name" : "Debug",
+			"projects" : 
+			[
+				{
+					"directoryIndexes" : 
+					[
+						0
+					],
+					"name" : "ramdaemon_native",
+					"targetIndexes" : 
+					[
+						0,
+						1,
+						2
+					]
+				}
+			],
+			"targets" : 
+			[
+				{
+					"directoryIndex" : 0,
+					"id" : "ramdaemon_exe::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-ramdaemon_exe-Debug-3074934bf2e6ed905a5f.json",
+					"name" : "ramdaemon_exe",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "time_sync::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-time_sync-Debug-9c2fea6ef21292276b70.json",
+					"name" : "time_sync",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "zygisk_module::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-zygisk_module-Debug-10bce728d505bc18747a.json",
+					"name" : "zygisk_module",
+					"projectIndex" : 0
+				}
+			]
+		}
+	],
+	"kind" : "codemodel",
+	"paths" : 
+	{
+		"build" : "/app/applet/android-app/app/.cxx/Debug/404yv103/arm64-v8a",
+		"source" : "/app/applet/android-app/app/src/main/cpp"
+	},
+	"version" : 
+	{
+		"major" : 2,
+		"minor" : 3
+	}
+}

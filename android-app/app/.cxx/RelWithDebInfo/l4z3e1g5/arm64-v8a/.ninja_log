@@ -1,0 +1,21 @@
+# ninja log v5
+4	117	1798619231075528050	CMakeFiles/ramdaemon_exe.dir/app/applet/src/mem_io.c.o	ad9cfea6b2697e60
+2	166	1798619231124760764	CMakeFiles/ramdaemon_exe.dir/app/applet/src/proc_maps.c.o	cd9389f12390fc8c
+11	261	1798619231217872545	CMakeFiles/ramdaemon_exe.dir/app/applet/src/proc_list.c.o	8c421997b8d58669
+118	397	1798619231322963070	CMakeFiles/ramdaemon_exe.dir/app/applet/src/freeze.c.o	8cb75ace86963c42
+1	403	1798619231361023498	CMakeFiles/ramdaemon_exe.dir/app/applet/src/main.c.o	9e2615a83ecec291
+7	414	1798619231370374257	CMakeFiles/ramdaemon_exe.dir/app/applet/src/mem_pvm.c.o	c72aa617acde10a8
+398	517	1798619231476635253	CMakeFiles/ramdaemon_exe.dir/app/applet/src/daemon_state.c.o	b31f7e2dd4ed3bd9
+261	529	1798619231488089243	CMakeFiles/ramdaemon_exe.dir/app/applet/src/watch.c.o	d1bd90e8448dcbe5
+414	612	1798619231570722553	CMakeFiles/ramdaemon_exe.dir/app/applet/src/client.c.o	5688900ccf985535
+517	899	1798619231822240230	CMakeFiles/ramdaemon_exe.dir/app/applet/src/speed_ctrl.c.o	1e686e28ffe8cefe
+166	1122	1798619232071392483	CMakeFiles/ramdaemon_exe.dir/app/applet/src/freeze_sig.c.o	72b133195b6785f
+403	1250	1798619232208909666	CMakeFiles/ramdaemon_exe.dir/app/applet/src/daemon.c.o	27420e9614842892
+13	1368	1798619232326572675	CMakeFiles/ramdaemon_exe.dir/app/applet/src/scanner.c.o	d5301e999c2b898e
+529	1439	1798619232397825823	CMakeFiles/ramdaemon_exe.dir/app/applet/src/ptrace_inject.c.o	13b4b79afd0e3eb7
+1440	1505	1798619232453155824	/app/applet/android-app/app/build/generated/jniLibs/arm64-v8a/libsys_sync.so	32667e3056ce4eb5
+612	1617	1798619232555628673	CMakeFiles/time_sync.dir/app/applet/src/speedhack_lib.c.o	4a4bf51be21e1c7f
+1617	1664	1798619232622048745	/app/applet/android-app/app/build/generated/jniLibs/arm64-v8a/libtime_sync.so	25a52f50fbd3dcfe
+1122	1803	1798619232760705982	CMakeFiles/zygisk_module.dir/app/applet/src/speedhack_lib.c.o	c4840ad1d903070e
+899	2094	1798619233049020534	CMakeFiles/zygisk_module.dir/app/applet/src/zygisk/main.cpp.o	476f5c8fbfe67d10
+2096	2168	1798619233124303896	/app/applet/android-app/app/build/generated/jniLibs/arm64-v8a/libzygisk_module.so	19ee3b72cd1cf0b9

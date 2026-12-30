@@ -1,0 +1,39 @@
+{
+  "buildFiles": [
+    "/app/applet/android-app/app/src/main/cpp/CMakeLists.txt"
+  ],
+  "cleanCommandsComponents": [
+    [
+      "/opt/android/sdk/cmake/3.22.1/bin/ninja",
+      "-C",
+      "/app/applet/android-app/app/.cxx/RelWithDebInfo/l4z3e1g5/arm64-v8a",
+      "clean"
+    ]
+  ],
+  "buildTargetsCommandComponents": [
+    "/opt/android/sdk/cmake/3.22.1/bin/ninja",
+    "-C",
+    "/app/applet/android-app/app/.cxx/RelWithDebInfo/l4z3e1g5/arm64-v8a",
+    "{LIST_OF_TARGETS_TO_BUILD}"
+  ],
+  "libraries": {
+    "ramdaemon_exe::@6890427a1f51a3e7e1df": {
+      "artifactName": "ramdaemon_exe",
+      "abi": "arm64-v8a",
+      "output": "/app/applet/android-app/app/build/generated/jniLibs/arm64-v8a/libsys_sync.so",
+      "runtimeFiles": []
+    },
+    "time_sync::@6890427a1f51a3e7e1df": {
+      "artifactName": "time_sync",
+      "abi": "arm64-v8a",
+      "output": "/app/applet/android-app/app/build/generated/jniLibs/arm64-v8a/libtime_sync.so",
+      "runtimeFiles": []
+    },
+    "zygisk_module::@6890427a1f51a3e7e1df": {
+      "artifactName": "zygisk_module",
+      "abi": "arm64-v8a",
+      "output": "/app/applet/android-app/app/build/generated/jniLibs/arm64-v8a/libzygisk_module.so",
+      "runtimeFiles": []
+    }
+  }
+}
