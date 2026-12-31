@@ -484,7 +484,7 @@ fun UserAppRowCard(
     val shape = RoundedCornerShape(12.dp)
     val rssText = if (item.rssKb > 0L) {
         String.format(Locale.US, "%.0f MB", item.rssKb / 1024.0)
-    } else if (item.isUserApp) {
+    } else if (!item.isSystemApp) {
         "USER"
     } else {
         "SYS"
@@ -534,7 +534,7 @@ fun UserAppRowCard(
         Column(horizontalAlignment = Alignment.End) {
             Text(
                 text = rssText,
-                color = if (item.isUserApp) RdColors.AccentCyan else RdColors.TextSecondary,
+                color = if (!item.isSystemApp) RdColors.AccentCyan else RdColors.TextSecondary,
                 fontFamily = FontFamily.Monospace,
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.Bold

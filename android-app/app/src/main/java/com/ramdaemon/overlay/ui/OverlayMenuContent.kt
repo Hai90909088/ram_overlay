@@ -277,12 +277,11 @@ private fun ProcessesTabContent(
 
     val allApps = state.allProcesses
     val allCount = allApps.size
-    val userCount = remember(allApps) { allApps.count { it.isUserApp } }
+    val userCount = remember(allApps) { allApps.count { !it.isSystemApp } }
     val filteredApps = remember(allApps, state.processFilterMode, state.processSearch) {
         val base = when (state.processFilterMode) {
             UserAppListAdapter.FilterMode.ALL -> allApps
-            UserAppListAdapter.FilterMode.USER -> allApps.filter { it.isUserApp }
-            UserAppListAdapter.FilterMode.SYSTEM -> allApps.filter { !it.isUserApp }
+            UserAppListAdapter.FilterMode.USER -> allApps.filter { !it.isSystemApp }
         }
         val q = state.processSearch.trim().lowercase(Locale.US)
         if (q.isEmpty()) {
