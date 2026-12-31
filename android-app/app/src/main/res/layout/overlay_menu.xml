@@ -3,7 +3,7 @@
     android:id="@+id/menuRootPanel"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/rd_bg_dark">
+    android:background="@color/rd_bg_menu_translucent">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -374,7 +374,7 @@
                     android:layout_marginTop="8dp"
                     android:orientation="horizontal">
 
-                    <Button
+                    <androidx.appcompat.widget.AppCompatButton
                         android:id="@+id/btnFilterAll"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
@@ -388,7 +388,7 @@
                         android:textSize="11sp"
                         android:textStyle="bold" />
 
-                    <Button
+                    <androidx.appcompat.widget.AppCompatButton
                         android:id="@+id/btnFilterUser"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
@@ -454,7 +454,7 @@
                         android:layout_height="1dp"
                         android:layout_weight="1" />
 
-                    <Button
+                    <androidx.appcompat.widget.AppCompatButton
                         android:id="@+id/btnUndo"
                         android:layout_width="wrap_content"
                         android:layout_height="24dp"
@@ -466,7 +466,7 @@
                         android:textColor="@color/rd_text_secondary"
                         android:textSize="10.5sp" />
 
-                    <Button
+                    <androidx.appcompat.widget.AppCompatButton
                         android:id="@+id/btnResetScan"
                         android:layout_width="wrap_content"
                         android:layout_height="24dp"
@@ -547,7 +547,7 @@
                             android:layout_marginTop="5dp"
                             android:orientation="horizontal">
 
-                            <Button
+                            <androidx.appcompat.widget.AppCompatButton
                                 android:id="@+id/btnMemoryEditAll"
                                 android:layout_width="0dp"
                                 android:layout_height="match_parent"
@@ -566,7 +566,7 @@
                                 android:textSize="10sp"
                                 android:textStyle="bold" />
 
-                            <Button
+                            <androidx.appcompat.widget.AppCompatButton
                                 android:id="@+id/btnMemoryCopySameCell"
                                 android:layout_width="0dp"
                                 android:layout_height="match_parent"
@@ -586,7 +586,7 @@
                                 android:textSize="10sp"
                                 android:textStyle="bold" />
 
-                            <Button
+                            <androidx.appcompat.widget.AppCompatButton
                                 android:id="@+id/btnMemoryCopyAll"
                                 android:layout_width="0dp"
                                 android:layout_height="match_parent"
@@ -640,7 +640,7 @@
                                 android:textSize="12sp" />
                         </ScrollView>
 
-                        <Button
+                        <androidx.appcompat.widget.AppCompatButton
                             android:id="@+id/btnWatchStop"
                             android:layout_width="wrap_content"
                             android:layout_height="32dp"
@@ -706,7 +706,7 @@
                             android:padding="3dp"
                             android:src="@drawable/ic_info_cyan" />
 
-                        <Button
+                        <androidx.appcompat.widget.AppCompatButton
                             android:id="@+id/btnScanOperator"
                             android:layout_width="64dp"
                             android:layout_height="match_parent"
@@ -782,7 +782,7 @@
                                 android:src="@drawable/ic_sliders_cyan" />
                         </LinearLayout>
 
-                        <Button
+                        <androidx.appcompat.widget.AppCompatButton
                             android:id="@+id/btnNextScan"
                             android:layout_width="0dp"
                             android:layout_height="match_parent"
@@ -797,7 +797,7 @@
                             android:textSize="11sp"
                             android:textStyle="bold" />
 
-                        <Button
+                        <androidx.appcompat.widget.AppCompatButton
                             android:id="@+id/btnNewSearch"
                             android:layout_width="0dp"
                             android:layout_height="match_parent"
@@ -829,7 +829,7 @@
                     android:layout_height="34dp"
                     android:orientation="horizontal">
 
-                    <Button
+                    <androidx.appcompat.widget.AppCompatButton
                         android:id="@+id/btnEditorDeleteAll"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
@@ -842,7 +842,7 @@
                         android:textColor="@color/rd_text_primary"
                         android:textSize="10sp" />
 
-                    <Button
+                    <androidx.appcompat.widget.AppCompatButton
                         android:id="@+id/btnEditorEditAll"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
@@ -856,7 +856,7 @@
                         android:textColor="@color/rd_text_primary"
                         android:textSize="10sp" />
 
-                    <Button
+                    <androidx.appcompat.widget.AppCompatButton
                         android:id="@+id/btnEditorFreezeAll"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
@@ -870,7 +870,7 @@
                         android:textColor="@color/rd_text_primary"
                         android:textSize="10sp" />
 
-                    <Button
+                    <androidx.appcompat.widget.AppCompatButton
                         android:id="@+id/btnEditorUnfreezeAll"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
@@ -1111,7 +1111,7 @@
                                 android:textSize="34sp"
                                 android:textStyle="bold" />
 
-                            <Button
+                            <androidx.appcompat.widget.AppCompatButton
                                 android:id="@+id/btnSpeedReset1x"
                                 android:layout_width="wrap_content"
                                 android:layout_height="34dp"
@@ -1144,7 +1144,7 @@
                             android:layout_marginTop="8dp"
                             android:orientation="horizontal">
 
-                            <Button
+                            <androidx.appcompat.widget.AppCompatButton
                                 android:id="@+id/btnSpeedEnableWrap"
                                 android:layout_width="0dp"
                                 android:layout_height="match_parent"
@@ -1163,7 +1163,7 @@
                                 android:textSize="11sp"
                                 android:textStyle="bold" />
 
-                            <Button
+                            <androidx.appcompat.widget.AppCompatButton
                                 android:id="@+id/btnSpeedRefreshStatus"
                                 android:layout_width="36dp"
                                 android:layout_height="match_parent"
@@ -1178,7 +1178,7 @@
                                 android:textSize="14sp"
                                 android:textStyle="bold" />
 
-                            <Button
+                            <androidx.appcompat.widget.AppCompatButton
                                 android:id="@+id/btnSpeedDisableWrap"
                                 android:layout_width="wrap_content"
                                 android:layout_height="match_parent"
@@ -1222,7 +1222,7 @@
                             android:layout_height="40dp"
                             android:orientation="horizontal">
 
-                            <Button
+                            <androidx.appcompat.widget.AppCompatButton
                                 android:id="@+id/btnSpeedPreset01"
                                 android:layout_width="0dp"
                                 android:layout_height="match_parent"
@@ -1239,7 +1239,7 @@
                                 android:textSize="13sp"
                                 android:textStyle="bold" />
 
-                            <Button
+                            <androidx.appcompat.widget.AppCompatButton
                                 android:id="@+id/btnSpeedPreset1"
                                 android:layout_width="0dp"
                                 android:layout_height="match_parent"
@@ -1257,7 +1257,7 @@
                                 android:textSize="13sp"
                                 android:textStyle="bold" />
 
-                            <Button
+                            <androidx.appcompat.widget.AppCompatButton
                                 android:id="@+id/btnSpeedPreset3"
                                 android:layout_width="0dp"
                                 android:layout_height="match_parent"
@@ -1275,7 +1275,7 @@
                                 android:textSize="13sp"
                                 android:textStyle="bold" />
 
-                            <Button
+                            <androidx.appcompat.widget.AppCompatButton
                                 android:id="@+id/btnSpeedPreset5"
                                 android:layout_width="0dp"
                                 android:layout_height="match_parent"
@@ -1301,7 +1301,7 @@
                             android:layout_marginTop="6dp"
                             android:orientation="horizontal">
 
-                            <Button
+                            <androidx.appcompat.widget.AppCompatButton
                                 android:id="@+id/btnSpeedPreset10"
                                 android:layout_width="0dp"
                                 android:layout_height="match_parent"
@@ -1318,7 +1318,7 @@
                                 android:textSize="14sp"
                                 android:textStyle="bold" />
 
-                            <Button
+                            <androidx.appcompat.widget.AppCompatButton
                                 android:id="@+id/btnSpeedPreset50"
                                 android:layout_width="0dp"
                                 android:layout_height="match_parent"
@@ -1336,7 +1336,7 @@
                                 android:textSize="14sp"
                                 android:textStyle="bold" />
 
-                            <Button
+                            <androidx.appcompat.widget.AppCompatButton
                                 android:id="@+id/btnSpeedPreset500"
                                 android:layout_width="0dp"
                                 android:layout_height="match_parent"
@@ -1363,7 +1363,7 @@
                             android:gravity="center_vertical"
                             android:orientation="horizontal">
 
-                            <Button
+                            <androidx.appcompat.widget.AppCompatButton
                                 android:id="@+id/btnSpeedStepDown"
                                 android:layout_width="32dp"
                                 android:layout_height="30dp"
@@ -1388,7 +1388,7 @@
                                 android:progressTint="@color/rd_accent_cyan"
                                 android:thumbTint="@color/rd_cyan_bright" />
 
-                            <Button
+                            <androidx.appcompat.widget.AppCompatButton
                                 android:id="@+id/btnSpeedStepUp"
                                 android:layout_width="32dp"
                                 android:layout_height="30dp"
@@ -1425,7 +1425,7 @@
                                 android:textColorHint="@color/rd_text_secondary"
                                 android:textSize="12sp" />
 
-                            <Button
+                            <androidx.appcompat.widget.AppCompatButton
                                 android:id="@+id/btnSpeedApplyCustom"
                                 android:layout_width="wrap_content"
                                 android:layout_height="match_parent"
@@ -1478,7 +1478,7 @@
                                 android:textColor="@color/rd_text_secondary"
                                 android:textSize="10.5sp" />
 
-                            <Button
+                            <androidx.appcompat.widget.AppCompatButton
                                 android:id="@+id/btnBurstRate50"
                                 android:layout_width="0dp"
                                 android:layout_height="match_parent"
@@ -1496,7 +1496,7 @@
                                 android:textSize="10.5sp"
                                 android:textStyle="bold" />
 
-                            <Button
+                            <androidx.appcompat.widget.AppCompatButton
                                 android:id="@+id/btnBurstRate100"
                                 android:layout_width="0dp"
                                 android:layout_height="match_parent"
@@ -1514,7 +1514,7 @@
                                 android:textSize="10.5sp"
                                 android:textStyle="bold" />
 
-                            <Button
+                            <androidx.appcompat.widget.AppCompatButton
                                 android:id="@+id/btnBurstRate500"
                                 android:layout_width="0dp"
                                 android:layout_height="match_parent"
@@ -1623,7 +1623,7 @@
                                 android:textColorHint="@color/rd_text_secondary"
                                 android:textSize="11sp" />
 
-                            <Button
+                            <androidx.appcompat.widget.AppCompatButton
                                 android:id="@+id/btnSpeedBindAddr"
                                 android:layout_width="wrap_content"
                                 android:layout_height="match_parent"
@@ -1640,7 +1640,7 @@
                                 android:textSize="10.5sp"
                                 android:textStyle="bold" />
 
-                            <Button
+                            <androidx.appcompat.widget.AppCompatButton
                                 android:id="@+id/btnSpeedUnbindAddr"
                                 android:layout_width="wrap_content"
                                 android:layout_height="match_parent"
@@ -1658,7 +1658,7 @@
                                 android:textStyle="bold" />
                         </LinearLayout>
 
-                        <Button
+                        <androidx.appcompat.widget.AppCompatButton
                             android:id="@+id/btnSpeedBindFromEditor"
                             android:layout_width="match_parent"
                             android:layout_height="30dp"
@@ -2089,7 +2089,7 @@
                                 android:textColorHint="#64748B"
                                 android:textSize="11.5sp" />
 
-                            <Button
+                            <androidx.appcompat.widget.AppCompatButton
                                 android:id="@+id/btnOverlayAutoPid"
                                 android:layout_width="wrap_content"
                                 android:layout_height="match_parent"
@@ -2143,7 +2143,7 @@
                             android:layout_marginTop="6dp"
                             android:orientation="horizontal">
 
-                            <Button
+                            <androidx.appcompat.widget.AppCompatButton
                                 android:id="@+id/btnOverlayPing"
                                 android:layout_width="0dp"
                                 android:layout_height="match_parent"
@@ -2154,7 +2154,7 @@
                                 android:textColor="@color/rd_text_primary"
                                 android:textSize="11sp" />
 
-                            <Button
+                            <androidx.appcompat.widget.AppCompatButton
                                 android:id="@+id/btnDaemonStartRoot"
                                 android:layout_width="0dp"
                                 android:layout_height="match_parent"
@@ -2167,7 +2167,7 @@
                                 android:textSize="11sp"
                                 android:textStyle="bold" />
 
-                            <Button
+                            <androidx.appcompat.widget.AppCompatButton
                                 android:id="@+id/btnDaemonStopRoot"
                                 android:layout_width="0dp"
                                 android:layout_height="match_parent"
@@ -2252,7 +2252,7 @@
                                 android:textSize="11sp" />
                         </RadioGroup>
 
-                        <Button
+                        <androidx.appcompat.widget.AppCompatButton
                             android:id="@+id/btnCloseService"
                             android:layout_width="match_parent"
                             android:layout_height="34dp"
@@ -2267,6 +2267,223 @@
             </LinearLayout>
         </FrameLayout>
     </LinearLayout>
+
+    <!-- Inline Operator Picker Overlay (avoids Popup/BadTokenException inside Service) -->
+    <FrameLayout
+        android:id="@+id/operatorPickerOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#CC050811"
+        android:clickable="true"
+        android:focusable="true"
+        android:padding="20dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/operatorPickerCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_card_glass"
+            android:clickable="true"
+            android:focusable="true"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Chọn toán tử quét"
+                android:textColor="@color/rd_accent_cyan"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:id="@+id/opItemExact"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_card_selected"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="8dp">
+
+                <TextView
+                    android:layout_width="32dp"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:text="="
+                    android:textColor="@color/rd_accent_cyan"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Matches addresses equal to the input value"
+                    android:textColor="@color/rd_text_primary"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/opItemChanged"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_input"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="8dp">
+
+                <TextView
+                    android:layout_width="32dp"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:text="!="
+                    android:textColor="@color/rd_accent_cyan"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Matches addresses whose value changed"
+                    android:textColor="@color/rd_text_primary"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/opItemUnchanged"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_input"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="8dp">
+
+                <TextView
+                    android:layout_width="32dp"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:text="=="
+                    android:textColor="@color/rd_accent_cyan"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Matches addresses whose value stayed unchanged"
+                    android:textColor="@color/rd_text_primary"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/opItemIncreased"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_input"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="8dp">
+
+                <TextView
+                    android:layout_width="32dp"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:text="&gt;"
+                    android:textColor="@color/rd_accent_cyan"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Matches addresses whose value increased"
+                    android:textColor="@color/rd_text_primary"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/opItemDecreased"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_input"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="8dp">
+
+                <TextView
+                    android:layout_width="32dp"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:text="&lt;"
+                    android:textColor="@color/rd_accent_cyan"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Matches addresses whose value decreased"
+                    android:textColor="@color/rd_text_primary"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/opItemUnknown"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_input"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="8dp">
+
+                <TextView
+                    android:layout_width="32dp"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:text="\?"
+                    android:textColor="@color/rd_accent_cyan"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Captures unknown initial snapshot across selected regions"
+                    android:textColor="@color/rd_text_primary"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnOpPickerClose"
+                android:layout_width="match_parent"
+                android:layout_height="34dp"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_button_secondary"
+                android:text="Đóng"
+                android:textAllCaps="false"
+                android:textColor="@color/rd_text_secondary"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </FrameLayout>
 
     <!-- Inline Modal Action Sheet (Edit Value / Edit All / Select Data Types) -->
     <FrameLayout
@@ -2321,7 +2538,7 @@
                         android:textSize="11sp" />
                 </LinearLayout>
 
-                <Button
+                <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/btnSheetTopClose"
                     android:layout_width="28dp"
                     android:layout_height="28dp"
@@ -2354,7 +2571,7 @@
                     android:textColor="@color/rd_text_primary"
                     android:textSize="13sp" />
 
-                <Button
+                <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/btnSheetFreeze"
                     android:layout_width="match_parent"
                     android:layout_height="36dp"
@@ -2366,7 +2583,7 @@
                     android:textSize="12sp"
                     android:textStyle="bold" />
 
-                <Button
+                <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/btnSheetWatch"
                     android:layout_width="match_parent"
                     android:layout_height="36dp"
@@ -2378,7 +2595,7 @@
                     android:textSize="12sp"
                     android:textStyle="bold" />
 
-                <Button
+                <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/btnSheetWriteRoot"
                     android:layout_width="match_parent"
                     android:layout_height="36dp"
@@ -2389,7 +2606,7 @@
                     android:textColor="@color/rd_accent_emerald"
                     android:textSize="12sp" />
 
-                <Button
+                <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/btnSheetCopyAddr"
                     android:layout_width="match_parent"
                     android:layout_height="34dp"
@@ -2421,7 +2638,7 @@
                     android:textColor="@color/rd_text_primary"
                     android:textSize="12.5sp" />
 
-                <Button
+                <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/btnApplyBatchEdit"
                     android:layout_width="match_parent"
                     android:layout_height="36dp"
@@ -2448,7 +2665,7 @@
                     android:layout_height="30dp"
                     android:orientation="horizontal">
 
-                    <Button
+                    <androidx.appcompat.widget.AppCompatButton
                         android:id="@+id/btnTypePresetAll"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
@@ -2460,7 +2677,7 @@
                         android:textColor="@color/rd_text_primary"
                         android:textSize="10sp" />
 
-                    <Button
+                    <androidx.appcompat.widget.AppCompatButton
                         android:id="@+id/btnTypePresetInts"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
@@ -2474,7 +2691,7 @@
                         android:textColor="@color/rd_text_primary"
                         android:textSize="10sp" />
 
-                    <Button
+                    <androidx.appcompat.widget.AppCompatButton
                         android:id="@+id/btnTypePresetFloats"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
@@ -2488,7 +2705,7 @@
                         android:textColor="@color/rd_text_primary"
                         android:textSize="10sp" />
 
-                    <Button
+                    <androidx.appcompat.widget.AppCompatButton
                         android:id="@+id/btnTypePresetSpec"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
@@ -2501,7 +2718,7 @@
                         android:textColor="@color/rd_text_primary"
                         android:textSize="10sp" />
 
-                    <Button
+                    <androidx.appcompat.widget.AppCompatButton
                         android:id="@+id/btnTypePresetReset"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
@@ -2683,7 +2900,7 @@
                         android:textColor="@color/rd_text_secondary"
                         android:textSize="11sp" />
 
-                    <Button
+                    <androidx.appcompat.widget.AppCompatButton
                         android:id="@+id/btnTypesCancel"
                         android:layout_width="wrap_content"
                         android:layout_height="match_parent"
@@ -2695,7 +2912,7 @@
                         android:textColor="@color/rd_text_secondary"
                         android:textSize="11.5sp" />
 
-                    <Button
+                    <androidx.appcompat.widget.AppCompatButton
                         android:id="@+id/btnTypesOk"
                         android:layout_width="wrap_content"
                         android:layout_height="match_parent"
@@ -2711,7 +2928,7 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <Button
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnSheetClose"
                 android:layout_width="match_parent"
                 android:layout_height="34dp"
@@ -2783,7 +3000,7 @@
                 android:textColor="@color/rd_accent_cyan"
                 android:textSize="11.5sp" />
 
-            <Button
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnKbModeAbc"
                 android:layout_width="36dp"
                 android:layout_height="26dp"
@@ -2795,7 +3012,7 @@
                 android:textSize="9.5sp"
                 android:textStyle="bold" />
 
-            <Button
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnKbModeNum"
                 android:layout_width="36dp"
                 android:layout_height="26dp"
@@ -2808,7 +3025,7 @@
                 android:textSize="9.5sp"
                 android:textStyle="bold" />
 
-            <Button
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnKbModeHex"
                 android:layout_width="36dp"
                 android:layout_height="26dp"

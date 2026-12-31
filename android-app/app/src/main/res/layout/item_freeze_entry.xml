@@ -55,7 +55,7 @@
         android:checked="true"
         android:gravity="center" />
 
-    <Button
+    <androidx.appcompat.widget.AppCompatButton
         android:id="@+id/btnFreezeDelete"
         android:layout_width="0dp"
         android:layout_height="26dp"

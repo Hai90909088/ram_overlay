@@ -1,10 +1,13 @@
 package com.ramdaemon.overlay
 
+import android.annotation.SuppressLint
 import android.app.Service
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
 import android.os.Build
@@ -13,23 +16,23 @@ import android.os.IBinder
 import android.os.Looper
 import android.view.ContextThemeWrapper
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.ViewCompositionStrategy
-import com.ramdaemon.overlay.ui.ALL_MEMORY_REGIONS
-import com.ramdaemon.overlay.ui.ActiveSheet
-import com.ramdaemon.overlay.ui.KbFieldId
-import com.ramdaemon.overlay.ui.KbMode
-import com.ramdaemon.overlay.ui.OverlayBubbleContent
-import com.ramdaemon.overlay.ui.OverlayComposeLifecycleOwner
-import com.ramdaemon.overlay.ui.OverlayMenuCallbacks
-import com.ramdaemon.overlay.ui.OverlayMenuContent
-import com.ramdaemon.overlay.ui.OverlayUiState
-import com.ramdaemon.overlay.ui.RdTheme
-import com.ramdaemon.overlay.ui.ScanOp
+import android.widget.CheckBox
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.SeekBar
+import android.widget.TextView
+import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.ramdaemon.overlay.databinding.OverlayBubbleBinding
+import com.ramdaemon.overlay.databinding.OverlayMenuBinding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -43,6 +46,9 @@ import java.util.Locale
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.log10
+import kotlin.math.max
+import kotlin.math.pow
+import kotlin.math.round
 
 class FloatingOverlayService : Service() {
 
@@ -61,24 +67,56 @@ class FloatingOverlayService : Service() {
     private lateinit var windowManager: WindowManager
     private lateinit var prefs: AppPrefs
 
-    private val uiState = OverlayUiState()
-
-    private var bubbleLifecycleOwner: OverlayComposeLifecycleOwner? = null
-    private lateinit var bubbleComposeView: ComposeView
+    private lateinit var bubbleBinding: OverlayBubbleBinding
     private lateinit var bubbleParams: WindowManager.LayoutParams
     private var dragStartBubbleX = 0
     private var dragStartBubbleY = 0
+    private var dragInitialRawX = 0f
+    private var dragInitialRawY = 0f
+    private var dragMoved = false
 
-    private var menuLifecycleOwner: OverlayComposeLifecycleOwner? = null
-    private var menuComposeView: ComposeView? = null
+    private var menuBinding: OverlayMenuBinding? = null
+    private var kbHelper: OverlayKeyboardHelper? = null
     private lateinit var menuParams: WindowManager.LayoutParams
 
-    private var selectedAddressForSheet: String? = null
-    private var selectedTypeForSheet: String = "INT"
+    private var processAdapter: UserAppListAdapter? = null
+    private var resultAdapter: ResultAdapter? = null
+    private var freezeAdapter: FreezeAdapter? = null
+
     private var isMenuVisible = false
     private val stealthWindowTokenSuffix = UUID.randomUUID().toString().replace("-", "").take(8)
     private var isMenuKeyboardFocused = false
+
+    // Persistent UI & Domain State across menu reopen
+    private var currentTabIndex: Int = 1
+    private var isConnected: Boolean? = null
+    private var currentScanOp: ScanOp = ScanOp.EXACT
+    private var savedScanValue: String = ""
+    private var savedProcessSearch: String = ""
+    private var processFilterMode: UserAppListAdapter.FilterMode = UserAppListAdapter.FilterMode.ALL
+    private var allProcesses: List<UserAppItem> = emptyList()
+    private var scanResults: List<MemEntry> = emptyList()
+    private var resultsCountText: String = "0 matches"
+    private var memoryEmptyText: String = "No matches found.\nEnter target value and tap Search."
+    private var editorEntries: List<MemEntry> = emptyList()
+    private var editorCountText: String = "0 saved"
+    private var editorDeleteAllEnabled: Boolean = true
+    private var copySameCellBusy: Boolean = false
+    private var copyAllBusy: Boolean = false
+
+    private var showingScanEngineSettings: Boolean = false
+    private var cachedRegionSizes: Map<String, Long> = emptyMap()
+    private var savedCustomRegionFilter: String = ""
+    private var savedOverlayPackage: String = ""
+    private var savedOverlayPid: String = ""
+    private var savedOverlayToken: String = ""
+
+    private var activeSheet: ActiveSheet = ActiveSheet.NONE
+    private var selectedAddressForSheet: String? = null
+    private var selectedTypeForSheet: String = "INT"
     private var batchEditFromEditor = false
+    private var draftDataTypes: MutableSet<String> = mutableSetOf("INT")
+
     private var cachedAttachedPkg: String? = null
     private var cachedAttachedLabel: String = ""
     private var cachedAttachedIcon: Drawable? = null
@@ -93,365 +131,33 @@ class FloatingOverlayService : Service() {
     private var isEditorScrolling = false
 
     private val speedPresets = doubleArrayOf(0.1, 1.0, 3.0, 5.0, 10.0, 50.0, 500.0)
+    private var currentSpeedRate: Double = 1.0
+    private var speedPreviewRate: Double? = null
+    private var savedSpeedCustomInput: String = ""
+    private var savedSpeedBindAddrInput: String = ""
     private var lastSpeedStatus: SpeedStatus = SpeedStatus()
     private var lastSpeedError: String = ""
     private var lastSpeedCallsSnapshot: Long = 0L
     private var lastSpeedCallsTimeMs: Long = 0L
     private var lastSpeedCallsPerSec: Long = 0L
     private var isSpeedBusy = false
+    private var isSpeedInjectBusy = false
+    private var isHoldTurboActive = false
     private var holdTurboJob: Job? = null
 
-    private val menuCallbacks = object : OverlayMenuCallbacks {
-        override fun onMinimize() {
-            mainHandler.post { hideMenu() }
-        }
-        override fun onHeaderClick() = restoreMenuNoFocus()
-        override fun onSelectTab(index: Int) = selectMainTab(index)
-
-        // Processes
-        override fun onDetachTarget() {
-            prefs.packageName = ""
-            prefs.pid = 0
-            prefs.token = ""
-            uiState.overlayPackageInput = ""
-            uiState.overlayPidInput = ""
-            uiState.overlayTokenInput = ""
-            syncHeaderAndFields(false)
-        }
-
-        override fun onRefreshProcesses() = loadProcessesList()
-
-        override fun onSelectProcessFilter(mode: UserAppListAdapter.FilterMode) {
-            uiState.processFilterMode = mode
-        }
-
-        override fun onAttachProcess(item: UserAppItem) {
-            prefs.packageName = item.packageName
-            prefs.pid = item.pid
-            prefs.token = ""
-            uiState.overlayPackageInput = prefs.packageName
-            uiState.overlayPidInput = if (item.pid > 0) item.pid.toString() else ""
-            uiState.overlayTokenInput = ""
-            restoreMenuNoFocus()
-            autoResolveAndStart()
-        }
-
-        override fun onKillProcess(item: UserAppItem) = killAppProcess(item)
-
-        // Memory
-        override fun onSelectScanOp(op: ScanOp) {
-            uiState.currentScanOp = op
-            uiState.operatorHint = op.hint
-        }
-
-        override fun onOperatorInfoClick() {
-            uiState.operatorHint = uiState.currentScanOp.hint
-        }
-
-        override fun onOpenDataTypesSheet() = openDataTypesSheet()
-        override fun onNewSearch() = performNewSearch()
-        override fun onNextScan() = performNextScan()
-
-        override fun onUndoScan() {
-            runDaemonCommand("undo") { refreshResults() }
-        }
-
-        override fun onResetScan() = performResetScan()
-        override fun onAddSearchSlot() = performResetScan()
-
-        override fun onMemoryEditAll() {
-            if (uiState.scanResults.isEmpty()) {
-                logConsole("Chưa có kết quả tìm được để sửa")
-                return
-            }
-            openBatchEditSheet(fromEditor = false)
-        }
-
-        override fun onMemoryCopySameCell() = copyResultsToEditor(onlySameCell = true)
-        override fun onMemoryCopyAll() = copyResultsToEditor(onlySameCell = false)
-        override fun onToggleLiveRefresh() = toggleLiveAutoRefresh()
-        override fun onRefreshResults() = refreshResults()
-        override fun onResultClick(entry: MemEntry) = openAddressActionSheet(entry)
-
-        override fun onStopWatch() {
-            stopWatchPolling()
-            runDaemonCommand("watch_stop")
-        }
-
-        override fun onResultsScrollStateChanged(scrolling: Boolean) {
-            isResultsScrolling = scrolling
-        }
-
-        // Editor
-        override fun onEditorDeleteAll() = performEditorDeleteAll()
-        override fun onEditorEditAll() = openBatchEditSheet(fromEditor = true)
-
-        override fun onEditorFreezeAll() {
-            runDaemonCommand("freeze_start") {
-                refreshFreezeList()
-            }
-        }
-
-        override fun onEditorUnfreezeAll() {
-            runDaemonCommand("freeze_stop") { refreshFreezeList() }
-        }
-
-        override fun onRefreshEditor() = refreshFreezeList()
-        override fun onEditorItemClick(entry: MemEntry) = openAddressActionSheet(entry)
-
-        override fun onEditorFreezeToggle(entry: MemEntry, checked: Boolean) {
-            if (checked) {
-                runDaemonCommand("freeze_add ${entry.addrHex} ${entry.typeName.ifBlank { "i32" }} ${entry.valueStr}") {
-                    runDaemonCommand("freeze_start")
-                }
-            } else {
-                val tArg = entry.typeName.trim()
-                val rmCmd = if (tArg.isNotEmpty()) "freeze_remove ${entry.addrHex} $tArg" else "freeze_remove ${entry.addrHex}"
-                runDaemonCommand(rmCmd) { refreshFreezeList() }
-            }
-        }
-
-        override fun onEditorDeleteEntry(entry: MemEntry) {
-            val tArg = entry.typeName.trim()
-            val rmCmd = if (tArg.isNotEmpty()) "freeze_remove ${entry.addrHex} $tArg" else "freeze_remove ${entry.addrHex}"
-            runDaemonCommand(rmCmd) { refreshFreezeList() }
-        }
-
-        override fun onEditorScrollStateChanged(scrolling: Boolean) {
-            isEditorScrolling = scrolling
-        }
-
-        // Speed
-        override fun onApplySpeedPreset(rate: Double) = applySpeedRate(rate)
-        override fun onSpeedStep(delta: Int) = stepSpeedPreset(delta)
-        override fun onSpeedReset1x() = applySpeedRate(1.0)
-        override fun onSpeedRefreshStatus() = refreshSpeedStatus()
-
-        override fun onSpeedSliderPreview(rate: Double) {
-            uiState.speedPreviewRate = rate
-        }
-
-        override fun onSpeedSliderCommit(rate: Double) {
-            uiState.speedPreviewRate = null
-            applySpeedRate(rate)
-        }
-
-        override fun onSpeedApplyCustom() {
-            val raw = uiState.speedCustomInput.trim().replace(',', '.')
-            val rate = raw.toDoubleOrNull()
-            if (rate == null || rate < 0.05 || rate > 1000.0) {
-                lastSpeedError = "Nhập tốc độ hợp lệ từ 0.1 đến 500 (tối đa 1000)"
-                renderSpeedUi()
-                return
-            }
-            applySpeedRate(rate)
-        }
-
-        override fun onSpeedHookSleepToggle(checked: Boolean) {
-            uiState.speedHookSleep = checked
-            if (prefs.speedHookSleep != checked) {
-                prefs.speedHookSleep = checked
-                if (lastSpeedStatus.clockActive) {
-                    applySpeedRate(uiState.currentSpeedRate)
-                }
-            }
-        }
-
-        override fun onSpeedMiniHudToggle(checked: Boolean) {
-            uiState.speedMiniHud = checked
-            if (prefs.speedMiniHud != checked) {
-                prefs.speedMiniHud = checked
-            }
-        }
-
-        override fun onSpeedEnableWrap() = performSpeedEnableWrap()
-        override fun onSpeedDisableWrap() = performSpeedDisableWrap()
-        override fun onSpeedBindAddr() = performSpeedBindAddr()
-
-        override fun onSpeedUnbindAddr() {
-            runDaemonCommand("speed_unbind") {
-                uiState.speedBindAddrInput = ""
-                lastSpeedError = ""
-                refreshSpeedStatus()
-            }
-        }
-
-        override fun onSpeedBindFromEditor() = performSpeedBindFromEditor()
-
-        override fun onSelectBurstRate(rate: Double) {
-            prefs.speedBurstRate = rate
-            uiState.speedBurstRate = rate
-        }
-
-        override fun onSpeedHoldTurboToggle(checked: Boolean) {
-            uiState.speedHoldTurbo = checked
-            prefs.speedHoldTurbo = checked
-        }
-
-        // Settings
-        override fun onToggleSettingsSubView() {
-            uiState.showingScanEngineSettings = !uiState.showingScanEngineSettings
-            if (!uiState.showingScanEngineSettings) {
-                refreshRegionSizesFromDaemon()
-            }
-        }
-
-        override fun onToggleRegionMask(mask: Int, checked: Boolean) {
-            val cur = uiState.selectedRegionMask and 0x1FF
-            val next = if (checked) (cur or mask) else (cur and mask.inv())
-            uiState.selectedRegionMask = next
-            if (next > 0) {
-                prefs.selectedRegionMask = next
-                lastSyncedRegionMask = null
-                if (prefs.pid > 0 && prefs.token.isNotBlank()) {
-                    runDaemonCommand("set_regions $next") {
-                        lastSyncedRegionMask = next
-                        lastSyncedSessionKey = "${prefs.pid}:${prefs.token}"
-                    }
-                }
-            }
-        }
-
-        override fun onToggleRegionsAll() {
-            val allChecked = ALL_MEMORY_REGIONS.all { (uiState.selectedRegionMask and it.mask) != 0 }
-            val targetMask = if (allChecked) 0x0F else 0x1FF
-            uiState.selectedRegionMask = targetMask
-            prefs.selectedRegionMask = targetMask
-            lastSyncedRegionMask = null
-            if (prefs.pid > 0 && prefs.token.isNotBlank()) {
-                runDaemonCommand("set_regions $targetMask") {
-                    lastSyncedRegionMask = targetMask
-                    lastSyncedSessionKey = "${prefs.pid}:${prefs.token}"
-                }
-            }
-        }
-
-        override fun onOverlayAutoPid() {
-            prefs.packageName = uiState.overlayPackageInput.trim()
-            prefs.pid = uiState.overlayPidInput.trim().toIntOrNull() ?: 0
-            autoResolveAndStart()
-        }
-
-        override fun onOverlayPing() {
-            prefs.packageName = uiState.overlayPackageInput.trim()
-            prefs.pid = uiState.overlayPidInput.trim().toIntOrNull() ?: 0
-            prefs.token = uiState.overlayTokenInput.trim()
-            syncHeaderAndFields()
-            runDaemonCommand("ping")
-        }
-
-        override fun onDaemonStartRoot() {
-            prefs.packageName = uiState.overlayPackageInput.trim()
-            prefs.pid = uiState.overlayPidInput.trim().toIntOrNull() ?: 0
-            autoResolveAndStart()
-        }
-
-        override fun onDaemonStopRoot() {
-            val pid = uiState.overlayPidInput.trim().toIntOrNull() ?: prefs.pid
-            if (pid <= 0) {
-                logConsole("Chưa có PID để dừng.")
-                return
-            }
-            serviceScope.launch {
-                val reply = RamDaemonClient.stopDaemon(this@FloatingOverlayService, pid, prefs.useRoot)
-                logConsole(reply.output)
-                syncHeaderAndFields(false)
-            }
-        }
-
-        override fun onAntiDetectToggle(checked: Boolean) {
-            uiState.antiDetectMenu = checked
-            prefs.antiDetectMenu = checked
-            applyStealthProtection()
-        }
-
-        override fun onOverlayLiveRefreshToggle(checked: Boolean) {
-            if (prefs.liveAutoRefresh != checked) {
-                toggleLiveAutoRefresh(checked)
-            }
-        }
-
-        override fun onBubbleSizeChange(sizeDp: Int) {
-            val clamped = sizeDp.coerceIn(44, 112)
-            prefs.bubbleSizeDp = clamped
-            uiState.bubbleSizeDp = clamped
-            updateBubbleWindowLayout()
-        }
-
-        override fun onKeyboardModeChange(useBuiltIn: Boolean) {
-            prefs.useBuiltInKeyboard = useBuiltIn
-            uiState.useBuiltInKeyboard = useBuiltIn
-            if (useBuiltIn) {
-                restoreMenuNoFocus()
-            } else {
-                hideBuiltInKeyboard()
-            }
-        }
-
-        override fun onCloseService() {
-            mainHandler.post { stopSelf() }
-        }
-
-        // Action Sheet
-        override fun onDismissSheet() {
-            hideBuiltInKeyboard()
-            restoreMenuNoFocus()
-            uiState.activeSheet = ActiveSheet.NONE
-        }
-
-        override fun onSheetFreeze() = performSheetFreeze()
-        override fun onSheetWatch() = performSheetWatch()
-        override fun onSheetWrite() = performSheetWrite()
-        override fun onSheetCopyAddr() = performSheetCopyAddr()
-        override fun onApplyBatchEdit() = performApplyBatchEdit()
-
-        override fun onToggleDraftDataType(key: String) {
-            val next = uiState.draftDataTypes.toMutableSet()
-            if (key in next) next.remove(key) else next.add(key)
-            uiState.draftDataTypes = next
-            uiState.dataTypesSummaryText = "${next.size} / 10 selected"
-        }
-
-        override fun onApplyDataTypePreset(keys: Set<String>) {
-            uiState.draftDataTypes = keys
-            uiState.dataTypesSummaryText = "${keys.size} / 10 selected"
-        }
-
-        override fun onConfirmDataTypes() {
-            val chosen = uiState.draftDataTypes.toList()
-            if (chosen.isEmpty()) {
-                uiState.dataTypesSummaryText = "Chọn ít nhất 1 kiểu!"
-                return
-            }
-            prefs.selectedTypesCsv = chosen.joinToString(",")
-            prefs.selectedType = chosen.first()
-            updateRegionAndTypeUi()
-            uiState.activeSheet = ActiveSheet.NONE
-        }
-
-        // Keyboard & Focus
-        override fun onOpenBuiltInKeyboard(field: KbFieldId) = openBuiltInKeyboard(field)
-        override fun onHideBuiltInKeyboard() = hideBuiltInKeyboard()
-
-        override fun onKbModeChange(mode: KbMode) {
-            uiState.activeKbMode = mode
-        }
-
-        override fun onKbCursorMove(delta: Int) = moveKbCursor(delta)
-        override fun onKbKeyAction(action: String) = handleKbAction(action)
-        override fun onRequestSystemKeyboardFocus() = enableMenuKeyboardFocus()
-        override fun onRestoreNoFocus() = restoreMenuNoFocus()
-    }
+    private var suppressRegionListeners = false
+    private var suppressSettingsListeners = false
+    private var suppressSpeedSeekListener = false
+    private var suppressSpeedCheckListeners = false
+    private var suppressDataTypeListeners = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_UPDATE_BUBBLE_SIZE && ::prefs.isInitialized) {
-            val sizeDp = prefs.bubbleSizeDp
-            uiState.bubbleSizeDp = sizeDp
+            renderBubbleUi()
             updateBubbleWindowLayout()
         } else if (intent?.action == ACTION_UPDATE_STEALTH && ::prefs.isInitialized) {
-            uiState.antiDetectMenu = prefs.antiDetectMenu
             applyStealthProtection()
         }
         return START_STICKY
@@ -463,7 +169,9 @@ class FloatingOverlayService : Service() {
         prefs.lastOverlayError = ""
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
 
-        initStateFromPrefs()
+        savedOverlayPackage = prefs.packageName
+        savedOverlayPid = if (prefs.pid > 0) prefs.pid.toString() else ""
+        savedOverlayToken = prefs.token
 
         try {
             RamDaemonClient.getWorkDir(this)
@@ -477,22 +185,6 @@ class FloatingOverlayService : Service() {
         }
     }
 
-    private fun initStateFromPrefs() {
-        uiState.bubbleSizeDp = prefs.bubbleSizeDp
-        uiState.speedMiniHud = prefs.speedMiniHud
-        uiState.speedHoldTurbo = prefs.speedHoldTurbo
-        uiState.speedBurstRate = prefs.speedBurstRate
-        uiState.speedHookSleep = prefs.speedHookSleep
-        uiState.selectedRegionMask = prefs.selectedRegionMask and 0x1FF
-        uiState.liveAutoRefresh = prefs.liveAutoRefresh
-        uiState.antiDetectMenu = prefs.antiDetectMenu
-        uiState.useBuiltInKeyboard = prefs.useBuiltInKeyboard
-        uiState.overlayPackageInput = prefs.packageName
-        uiState.overlayPidInput = if (prefs.pid > 0) prefs.pid.toString() else ""
-        uiState.overlayTokenInput = prefs.token
-        updateRegionAndTypeUi()
-    }
-
     override fun onDestroy() {
         super.onDestroy()
         isRunning = false
@@ -503,75 +195,83 @@ class FloatingOverlayService : Service() {
         processesLoadJob?.cancel()
         serviceScope.cancel()
         destroyMenuView()
-        val bubbleOwner = bubbleLifecycleOwner
-        bubbleLifecycleOwner = null
-        bubbleOwner?.onStop()
         try {
-            if (::bubbleComposeView.isInitialized) {
-                bubbleComposeView.disposeComposition()
-                if (bubbleComposeView.isAttachedToWindow) {
-                    windowManager.removeView(bubbleComposeView)
-                }
+            if (::bubbleBinding.isInitialized && bubbleBinding.root.isAttachedToWindow) {
+                windowManager.removeView(bubbleBinding.root)
             }
         } catch (_: Exception) {
         }
-        bubbleOwner?.onDestroy()
     }
 
+    @SuppressLint("ClickableViewAccessibility")
     private fun setupBubble() {
-        val owner = OverlayComposeLifecycleOwner().also { it.onCreate() }
-        bubbleLifecycleOwner = owner
         val themedContext = ContextThemeWrapper(this, R.style.Theme_RamDaemonOverlay)
-        bubbleComposeView = ComposeView(themedContext).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            owner.attachToView(this)
-            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-                override fun onViewAttachedToWindow(v: View) {
-                    owner.onResume()
-                }
+        bubbleBinding = OverlayBubbleBinding.inflate(LayoutInflater.from(themedContext))
 
-                override fun onViewDetachedFromWindow(v: View) {
+        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
+
+        bubbleBinding.bubbleRoot.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    dragStartBubbleX = bubbleParams.x
+                    dragStartBubbleY = bubbleParams.y
+                    dragInitialRawX = event.rawX
+                    dragInitialRawY = event.rawY
+                    dragMoved = false
+                    true
                 }
-            })
-            setContent {
-                RdTheme {
-                    OverlayBubbleContent(
-                        state = uiState,
-                        onBubbleDragStart = {
-                            dragStartBubbleX = bubbleParams.x
-                            dragStartBubbleY = bubbleParams.y
-                        },
-                        onBubbleDragDelta = { dx, dy ->
-                            val screenW = resources.displayMetrics.widthPixels
-                            val screenH = resources.displayMetrics.heightPixels
-                            val bubbleW = bubbleComposeView.width.takeIf { it > 0 } ?: dpToPx(prefs.bubbleSizeDp)
-                            val bubbleH = bubbleComposeView.height.takeIf { it > 0 } ?: dpToPx(prefs.bubbleSizeDp)
-                            bubbleParams.x = (dragStartBubbleX + dx).coerceIn(0, (screenW - bubbleW).coerceAtLeast(0))
-                            bubbleParams.y = (dragStartBubbleY + dy).coerceIn(0, (screenH - bubbleH).coerceAtLeast(0))
-                            updateBubbleWindowLayout()
-                        },
-                        onBubbleDragEnd = { moved ->
-                            if (moved) {
-                                prefs.bubbleX = bubbleParams.x
-                                prefs.bubbleY = bubbleParams.y
-                            }
-                        },
-                        onBubbleTap = {
-                            mainHandler.post { showMenu() }
-                        },
-                        onMiniSpeedDown = { stepSpeedPreset(-1) },
-                        onMiniSpeedUp = { stepSpeedPreset(+1) },
-                        onMiniSpeedReset = { applySpeedRate(1.0) },
-                        onMiniSpeedOpenTab = {
-                            mainHandler.post {
-                                showMenu()
-                                selectMainTab(3)
-                            }
-                        },
-                        onHoldTurboStart = { startHoldTurbo() },
-                        onHoldTurboStop = { stopHoldTurbo() }
-                    )
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = (event.rawX - dragInitialRawX).toInt()
+                    val dy = (event.rawY - dragInitialRawY).toInt()
+                    if (abs(dx) > touchSlop || abs(dy) > touchSlop) {
+                        dragMoved = true
+                    }
+                    if (dragMoved) {
+                        val screenW = resources.displayMetrics.widthPixels
+                        val screenH = resources.displayMetrics.heightPixels
+                        val bubbleW = bubbleBinding.root.width.takeIf { it > 0 } ?: dpToPx(prefs.bubbleSizeDp)
+                        val bubbleH = bubbleBinding.root.height.takeIf { it > 0 } ?: dpToPx(prefs.bubbleSizeDp)
+                        bubbleParams.x = (dragStartBubbleX + dx).coerceIn(0, (screenW - bubbleW).coerceAtLeast(0))
+                        bubbleParams.y = (dragStartBubbleY + dy).coerceIn(0, (screenH - bubbleH).coerceAtLeast(0))
+                        updateBubbleWindowLayout()
+                    }
+                    true
                 }
+                MotionEvent.ACTION_UP -> {
+                    if (dragMoved) {
+                        prefs.bubbleX = bubbleParams.x
+                        prefs.bubbleY = bubbleParams.y
+                    } else {
+                        mainHandler.post { showMenu() }
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+
+        bubbleBinding.btnMiniSpeedDown.setOnClickListener { stepSpeedPreset(-1) }
+        bubbleBinding.btnMiniSpeedUp.setOnClickListener { stepSpeedPreset(+1) }
+        bubbleBinding.btnMiniSpeedReset.setOnClickListener { applySpeedRate(1.0) }
+        bubbleBinding.tvMiniSpeedValue.setOnClickListener {
+            mainHandler.post {
+                showMenu()
+                selectMainTab(3)
+            }
+        }
+
+        bubbleBinding.btnMiniHoldTurbo.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    startHoldTurbo()
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    stopHoldTurbo()
+                    true
+                }
+                else -> true
             }
         }
 
@@ -587,12 +287,72 @@ class FloatingOverlayService : Service() {
             y = prefs.bubbleY
         }
 
+        renderBubbleUi()
         applyStealthToBubbleParams(menuIsOpen = false)
-        applyAccessibilityStealth(bubbleComposeView, prefs.antiDetectMenu)
-        windowManager.addView(bubbleComposeView, bubbleParams)
-        if (bubbleComposeView.isAttachedToWindow) {
-            owner.onResume()
+        applyAccessibilityStealth(bubbleBinding.root, prefs.antiDetectMenu)
+        windowManager.addView(bubbleBinding.root, bubbleParams)
+    }
+
+    private fun renderBubbleUi() {
+        if (!::bubbleBinding.isInitialized) return
+        val density = resources.displayMetrics.density
+        val bubbleDp = prefs.bubbleSizeDp.coerceIn(44, 112)
+        val bubblePx = (bubbleDp * density).toInt()
+        val logoPx = (bubbleDp * 0.68f * density).toInt()
+        val dotPx = (bubbleDp * 0.20f).coerceAtLeast(8f).let { (it * density).toInt() }
+
+        bubbleBinding.bubbleRoot.layoutParams = bubbleBinding.bubbleRoot.layoutParams.apply {
+            width = bubblePx
+            height = bubblePx
         }
+        bubbleBinding.bubbleLogo.layoutParams = bubbleBinding.bubbleLogo.layoutParams.apply {
+            width = logoPx
+            height = logoPx
+        }
+        bubbleBinding.bubbleStatusDot.layoutParams = bubbleBinding.bubbleStatusDot.layoutParams.apply {
+            width = dotPx
+            height = dotPx
+        }
+
+        val dotRes = when (isConnected) {
+            true -> R.drawable.bg_dot_emerald_cyan_border
+            false -> R.drawable.bg_dot_amber_cyan_border
+            null -> R.drawable.bg_dot_bubble_cyan_border
+        }
+        bubbleBinding.bubbleStatusDot.setBackgroundResource(dotRes)
+
+        val rateLabel = formatSpeedRateLabel(currentSpeedRate)
+        val (_, tierColorRes) = speedTierNameAndColorRes(currentSpeedRate)
+        val tierColor = ContextCompat.getColor(this, tierColorRes)
+
+        val showSpeedBadge = abs(currentSpeedRate - 1.0) > 0.01
+        bubbleBinding.tvBubbleSpeedBadge.visibility = if (showSpeedBadge) View.VISIBLE else View.GONE
+        if (showSpeedBadge) {
+            val isHyper = currentSpeedRate >= 100.0
+            bubbleBinding.tvBubbleSpeedBadge.text = rateLabel
+            bubbleBinding.tvBubbleSpeedBadge.setBackgroundResource(
+                if (isHyper) R.drawable.bg_speed_preset_hyper else R.drawable.bg_speed_preset_active
+            )
+            bubbleBinding.tvBubbleSpeedBadge.setTextColor(
+                if (isHyper) Color.WHITE else ContextCompat.getColor(this, R.color.rd_bg_dark)
+            )
+        }
+
+        bubbleBinding.layoutBubbleMiniSpeed.visibility = if (prefs.speedMiniHud) View.VISIBLE else View.GONE
+        bubbleBinding.tvMiniSpeedValue.text = rateLabel
+        bubbleBinding.tvMiniSpeedValue.setTextColor(tierColor)
+
+        bubbleBinding.layoutBubbleMiniHold.visibility = if (prefs.speedHoldTurbo) View.VISIBLE else View.GONE
+        if (isHoldTurboActive) {
+            bubbleBinding.btnMiniHoldTurbo.text = formatSpeedRateLabel(prefs.speedBurstRate)
+            bubbleBinding.btnMiniHoldTurbo.setBackgroundResource(R.drawable.bg_hold_turbo_active)
+            bubbleBinding.btnMiniHoldTurbo.setTextColor(Color.WHITE)
+        } else {
+            bubbleBinding.btnMiniHoldTurbo.text = "⚡"
+            bubbleBinding.btnMiniHoldTurbo.background = null
+            bubbleBinding.btnMiniHoldTurbo.setTextColor(ContextCompat.getColor(this, R.color.rd_accent_red))
+        }
+        bubbleBinding.bubbleRoot.requestLayout()
     }
 
     private fun dpToPx(dp: Int): Int {
@@ -601,44 +361,385 @@ class FloatingOverlayService : Service() {
     }
 
     private fun updateBubbleWindowLayout() {
-        if (!::bubbleComposeView.isInitialized || !::bubbleParams.isInitialized) return
-        if (bubbleComposeView.isAttachedToWindow) {
+        if (!::bubbleBinding.isInitialized || !::bubbleParams.isInitialized) return
+        if (bubbleBinding.root.isAttachedToWindow) {
             try {
-                windowManager.updateViewLayout(bubbleComposeView, bubbleParams)
+                windowManager.updateViewLayout(bubbleBinding.root, bubbleParams)
             } catch (_: Exception) {
             }
         }
     }
 
-    private fun createFreshMenuView(): Pair<ComposeView, OverlayComposeLifecycleOwner> {
-        val owner = OverlayComposeLifecycleOwner().also { it.onCreate() }
+    @SuppressLint("ClickableViewAccessibility")
+    private fun createFreshMenuView(): OverlayMenuBinding {
         val themedContext = ContextThemeWrapper(this, R.style.Theme_RamDaemonOverlay)
-        val view = ComposeView(themedContext).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            owner.attachToView(this)
-            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-                override fun onViewAttachedToWindow(v: View) {
-                    owner.onResume()
-                }
+        val b = OverlayMenuBinding.inflate(LayoutInflater.from(themedContext))
 
-                override fun onViewDetachedFromWindow(v: View) {
-                }
-            })
-            setOnTouchListener { _, event ->
-                if (event.action == MotionEvent.ACTION_OUTSIDE) {
-                    restoreMenuNoFocus()
-                }
-                false
+        b.root.setOnTouchListener { _, event ->
+            if (event.action == MotionEvent.ACTION_OUTSIDE) {
+                restoreMenuNoFocus()
             }
-            setContent {
-                RdTheme {
-                    OverlayMenuContent(
-                        state = uiState,
-                        callbacks = menuCallbacks
-                    )
+            false
+        }
+
+        val helper = OverlayKeyboardHelper(
+            context = themedContext,
+            binding = b,
+            onRequestSystemFocus = { enableMenuKeyboardFocus() },
+            onRestoreNoFocus = { restoreMenuNoFocus() },
+            onProcessSearchChanged = { query ->
+                savedProcessSearch = query
+                processAdapter?.applyFilter(query)
+            }
+        )
+        helper.bind()
+        kbHelper = helper
+
+        // Restore persisted text fields
+        helper.setFieldTextProgrammatically(KbFieldId.PROCESS_SEARCH, savedProcessSearch)
+        helper.setFieldTextProgrammatically(KbFieldId.SCAN_VALUE, savedScanValue)
+        helper.setFieldTextProgrammatically(KbFieldId.SPEED_CUSTOM, savedSpeedCustomInput)
+        helper.setFieldTextProgrammatically(KbFieldId.SPEED_BIND_ADDR, savedSpeedBindAddrInput)
+        helper.setFieldTextProgrammatically(KbFieldId.CUSTOM_REGION_FILTER, savedCustomRegionFilter)
+        helper.setFieldTextProgrammatically(KbFieldId.OVERLAY_PACKAGE, savedOverlayPackage)
+        helper.setFieldTextProgrammatically(KbFieldId.OVERLAY_PID, savedOverlayPid)
+        helper.setFieldTextProgrammatically(KbFieldId.OVERLAY_TOKEN, savedOverlayToken)
+        helper.applyKeyboardMode(prefs.useBuiltInKeyboard)
+
+        // Header & Navigation
+        b.menuHeader.setOnClickListener { restoreMenuNoFocus() }
+        b.pillPidStatus.setOnClickListener { selectMainTab(0) }
+        b.pillHeaderSpeed.setOnClickListener { selectMainTab(3) }
+        b.btnMinimize.setOnClickListener { mainHandler.post { hideMenu() } }
+
+        b.btnTabProcesses.setOnClickListener { selectMainTab(0) }
+        b.btnTabMemory.setOnClickListener { selectMainTab(1) }
+        b.btnTabEditor.setOnClickListener { selectMainTab(2) }
+        b.btnTabSpeed.setOnClickListener { selectMainTab(3) }
+        b.btnTabSettings.setOnClickListener { selectMainTab(4) }
+
+        // Tab 0: Processes
+        val pAdapter = UserAppListAdapter(themedContext).apply {
+            onKillClick = { item -> killAppProcess(item) }
+            setFilterMode(processFilterMode)
+            submitList(allProcesses)
+            applyFilter(savedProcessSearch)
+        }
+        processAdapter = pAdapter
+        b.lvProcesses.adapter = pAdapter
+        b.lvProcesses.setOnItemClickListener { _, _, position, _ ->
+            if (position in 0 until pAdapter.count) {
+                val item = pAdapter.getItem(position)
+                prefs.packageName = item.packageName
+                prefs.pid = item.pid
+                prefs.token = ""
+                savedOverlayPackage = prefs.packageName
+                savedOverlayPid = if (item.pid > 0) item.pid.toString() else ""
+                savedOverlayToken = ""
+                kbHelper?.setFieldTextProgrammatically(KbFieldId.OVERLAY_PACKAGE, savedOverlayPackage)
+                kbHelper?.setFieldTextProgrammatically(KbFieldId.OVERLAY_PID, savedOverlayPid)
+                kbHelper?.setFieldTextProgrammatically(KbFieldId.OVERLAY_TOKEN, "")
+                restoreMenuNoFocus()
+                autoResolveAndStart()
+            }
+        }
+        b.btnDetachTarget.setOnClickListener {
+            prefs.packageName = ""
+            prefs.pid = 0
+            prefs.token = ""
+            savedOverlayPackage = ""
+            savedOverlayPid = ""
+            savedOverlayToken = ""
+            kbHelper?.setFieldTextProgrammatically(KbFieldId.OVERLAY_PACKAGE, "")
+            kbHelper?.setFieldTextProgrammatically(KbFieldId.OVERLAY_PID, "")
+            kbHelper?.setFieldTextProgrammatically(KbFieldId.OVERLAY_TOKEN, "")
+            syncHeaderAndFields(false)
+        }
+        b.btnRefreshProcesses.setOnClickListener { loadProcessesList() }
+        b.btnFilterAll.setOnClickListener {
+            processFilterMode = UserAppListAdapter.FilterMode.ALL
+            processAdapter?.setFilterMode(processFilterMode)
+            renderProcessesFilterButtons(b)
+        }
+        b.btnFilterUser.setOnClickListener {
+            processFilterMode = UserAppListAdapter.FilterMode.USER
+            processAdapter?.setFilterMode(processFilterMode)
+            renderProcessesFilterButtons(b)
+        }
+
+        // Tab 1: Memory
+        val rAdapter = ResultAdapter { entry -> openAddressActionSheet(entry) }
+        resultAdapter = rAdapter
+        b.rvResults.layoutManager = LinearLayoutManager(themedContext)
+        b.rvResults.adapter = rAdapter
+        b.rvResults.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                isResultsScrolling = newState != RecyclerView.SCROLL_STATE_IDLE
+            }
+        })
+
+        b.btnAddSearchSlot.setOnClickListener { performResetScan() }
+        b.btnUndo.setOnClickListener { runDaemonCommand("undo") { refreshResults() } }
+        b.btnResetScan.setOnClickListener { performResetScan() }
+        b.btnToggleLiveMemory.setOnClickListener { toggleLiveAutoRefresh() }
+        b.btnRefreshResults.setOnClickListener { refreshResults() }
+        b.btnMemoryEditAll.setOnClickListener {
+            if (scanResults.isEmpty()) {
+                logConsole("Chưa có kết quả tìm được để sửa")
+                return@setOnClickListener
+            }
+            openBatchEditSheet(fromEditor = false)
+        }
+        b.btnMemoryCopySameCell.setOnClickListener { copyResultsToEditor(onlySameCell = true) }
+        b.btnMemoryCopyAll.setOnClickListener { copyResultsToEditor(onlySameCell = false) }
+        b.btnWatchStop.setOnClickListener {
+            stopWatchPolling()
+            runDaemonCommand("watch_stop")
+        }
+        b.btnOperatorInfo.setOnClickListener {
+            b.tvOperatorHint.text = currentScanOp.hint
+        }
+        b.btnScanOperator.setOnClickListener { showOperatorPicker() }
+        b.btnOpenDataTypes.setOnClickListener { openDataTypesSheet() }
+        b.btnNextScan.setOnClickListener { performNextScan() }
+        b.btnNewSearch.setOnClickListener { performNewSearch() }
+
+        // Inline Operator Picker Overlay
+        b.operatorPickerOverlay.setOnClickListener { b.operatorPickerOverlay.visibility = View.GONE }
+        b.operatorPickerCard.setOnClickListener { }
+        b.btnOpPickerClose.setOnClickListener { b.operatorPickerOverlay.visibility = View.GONE }
+        val opMapping = listOf(
+            b.opItemExact to ScanOp.EXACT,
+            b.opItemChanged to ScanOp.CHANGED,
+            b.opItemUnchanged to ScanOp.UNCHANGED,
+            b.opItemIncreased to ScanOp.INCREASED,
+            b.opItemDecreased to ScanOp.DECREASED,
+            b.opItemUnknown to ScanOp.UNKNOWN
+        )
+        opMapping.forEach { (row, op) ->
+            row.setOnClickListener {
+                currentScanOp = op
+                b.operatorPickerOverlay.visibility = View.GONE
+                renderMemoryOperatorUi(b)
+            }
+        }
+
+        // Tab 2: Editor
+        val fAdapter = FreezeAdapter(
+            onDeleteClick = { entry ->
+                val tArg = entry.typeName.trim()
+                val rmCmd = if (tArg.isNotEmpty()) "freeze_remove ${entry.addrHex} $tArg" else "freeze_remove ${entry.addrHex}"
+                runDaemonCommand(rmCmd) { refreshFreezeList() }
+            },
+            onItemClick = { entry -> openAddressActionSheet(entry) },
+            onFreezeToggle = { entry, checked ->
+                if (checked) {
+                    runDaemonCommand("freeze_add ${entry.addrHex} ${entry.typeName.ifBlank { "i32" }} ${entry.valueStr}") {
+                        runDaemonCommand("freeze_start")
+                    }
+                } else {
+                    val tArg = entry.typeName.trim()
+                    val rmCmd = if (tArg.isNotEmpty()) "freeze_remove ${entry.addrHex} $tArg" else "freeze_remove ${entry.addrHex}"
+                    runDaemonCommand(rmCmd) { refreshFreezeList() }
+                }
+            }
+        )
+        freezeAdapter = fAdapter
+        b.rvFreeze.layoutManager = LinearLayoutManager(themedContext)
+        b.rvFreeze.adapter = fAdapter
+        b.rvFreeze.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                isEditorScrolling = newState != RecyclerView.SCROLL_STATE_IDLE
+            }
+        })
+
+        b.btnEditorDeleteAll.setOnClickListener { performEditorDeleteAll() }
+        b.btnEditorEditAll.setOnClickListener { openBatchEditSheet(fromEditor = true) }
+        b.btnEditorFreezeAll.setOnClickListener {
+            runDaemonCommand("freeze_start") { refreshFreezeList() }
+        }
+        b.btnEditorUnfreezeAll.setOnClickListener {
+            runDaemonCommand("freeze_stop") { refreshFreezeList() }
+        }
+        b.btnToggleLiveEditor.setOnClickListener { toggleLiveAutoRefresh() }
+        b.btnRefreshEditor.setOnClickListener { refreshFreezeList() }
+
+        // Tab 3: Speed
+        b.btnSpeedReset1x.setOnClickListener { applySpeedRate(1.0) }
+        b.btnSpeedEnableWrap.setOnClickListener { performSpeedEnableWrap() }
+        b.btnSpeedRefreshStatus.setOnClickListener { refreshSpeedStatus() }
+        b.btnSpeedDisableWrap.setOnClickListener { performSpeedDisableWrap() }
+
+        b.btnSpeedPreset01.setOnClickListener { applySpeedRate(0.1) }
+        b.btnSpeedPreset1.setOnClickListener { applySpeedRate(1.0) }
+        b.btnSpeedPreset3.setOnClickListener { applySpeedRate(3.0) }
+        b.btnSpeedPreset5.setOnClickListener { applySpeedRate(5.0) }
+        b.btnSpeedPreset10.setOnClickListener { applySpeedRate(10.0) }
+        b.btnSpeedPreset50.setOnClickListener { applySpeedRate(50.0) }
+        b.btnSpeedPreset500.setOnClickListener { applySpeedRate(500.0) }
+
+        b.btnSpeedStepDown.setOnClickListener { stepSpeedPreset(-1) }
+        b.btnSpeedStepUp.setOnClickListener { stepSpeedPreset(+1) }
+        b.seekSpeedRate.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (suppressSpeedSeekListener || !fromUser) return
+                val rate = sliderPosToSpeedRate(progress / 1000f)
+                speedPreviewRate = rate
+                renderSpeedHeroDisplay(b)
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                val target = speedPreviewRate ?: currentSpeedRate
+                speedPreviewRate = null
+                applySpeedRate(target)
+            }
+        })
+
+        b.btnSpeedApplyCustom.setOnClickListener {
+            val raw = b.etSpeedCustom.text?.toString()?.trim()?.replace(',', '.') ?: ""
+            savedSpeedCustomInput = raw
+            val rate = raw.toDoubleOrNull()
+            if (rate == null || rate < 0.05 || rate > 1000.0) {
+                lastSpeedError = "Nhập tốc độ hợp lệ từ 0.1 đến 500 (tối đa 1000)"
+                renderSpeedUi()
+                return@setOnClickListener
+            }
+            applySpeedRate(rate)
+        }
+
+        b.btnBurstRate50.setOnClickListener { selectBurstRate(50.0) }
+        b.btnBurstRate100.setOnClickListener { selectBurstRate(100.0) }
+        b.btnBurstRate500.setOnClickListener { selectBurstRate(500.0) }
+        b.cbSpeedHoldTurbo.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressSpeedCheckListeners) return@setOnCheckedChangeListener
+            prefs.speedHoldTurbo = isChecked
+            renderBubbleUi()
+        }
+        b.cbSpeedHookSleep.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressSpeedCheckListeners) return@setOnCheckedChangeListener
+            if (prefs.speedHookSleep != isChecked) {
+                prefs.speedHookSleep = isChecked
+                if (lastSpeedStatus.clockActive) {
+                    applySpeedRate(currentSpeedRate)
                 }
             }
         }
+        b.cbSpeedMiniHud.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressSpeedCheckListeners) return@setOnCheckedChangeListener
+            if (prefs.speedMiniHud != isChecked) {
+                prefs.speedMiniHud = isChecked
+                renderBubbleUi()
+            }
+        }
+        b.btnSpeedBindAddr.setOnClickListener { performSpeedBindAddr() }
+        b.btnSpeedUnbindAddr.setOnClickListener {
+            runDaemonCommand("speed_unbind") {
+                savedSpeedBindAddrInput = ""
+                kbHelper?.setFieldTextProgrammatically(KbFieldId.SPEED_BIND_ADDR, "")
+                lastSpeedError = ""
+                refreshSpeedStatus()
+            }
+        }
+        b.btnSpeedBindFromEditor.setOnClickListener { performSpeedBindFromEditor() }
+
+        // Tab 4: Settings
+        b.btnToggleSettingsSubView.setOnClickListener {
+            showingScanEngineSettings = !showingScanEngineSettings
+            renderSettingsSubView(b)
+            if (!showingScanEngineSettings) {
+                refreshRegionSizesFromDaemon()
+            }
+        }
+        b.btnRegionsAll.setOnClickListener {
+            val cur = prefs.selectedRegionMask and 0x1FF
+            val allChecked = ALL_MEMORY_REGIONS.all { (cur and it.mask) != 0 }
+            val targetMask = if (allChecked) 0x0F else 0x1FF
+            prefs.selectedRegionMask = targetMask
+            renderRegionsUi(b)
+            syncRegionMaskToDaemon(targetMask)
+        }
+        bindRegionRows(b)
+
+        b.btnOverlayAutoPid.setOnClickListener {
+            readEngineInputsIntoPrefs(b)
+            autoResolveAndStart()
+        }
+        b.btnOverlayPing.setOnClickListener {
+            readEngineInputsIntoPrefs(b)
+            prefs.token = b.etOverlayToken.text?.toString()?.trim().orEmpty()
+            savedOverlayToken = prefs.token
+            syncHeaderAndFields()
+            runDaemonCommand("ping")
+        }
+        b.btnDaemonStartRoot.setOnClickListener {
+            readEngineInputsIntoPrefs(b)
+            autoResolveAndStart()
+        }
+        b.btnDaemonStopRoot.setOnClickListener {
+            val pid = b.etOverlayPid.text?.toString()?.trim()?.toIntOrNull() ?: prefs.pid
+            if (pid <= 0) {
+                logConsole("Chưa có PID để dừng.")
+                return@setOnClickListener
+            }
+            serviceScope.launch {
+                val reply = RamDaemonClient.stopDaemon(this@FloatingOverlayService, pid, prefs.useRoot)
+                logConsole(reply.output)
+                syncHeaderAndFields(false)
+            }
+        }
+        b.cbOverlayAntiDetect.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressSettingsListeners) return@setOnCheckedChangeListener
+            prefs.antiDetectMenu = isChecked
+            applyStealthProtection()
+        }
+        b.cbOverlayLiveRefresh.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressSettingsListeners) return@setOnCheckedChangeListener
+            if (prefs.liveAutoRefresh != isChecked) {
+                toggleLiveAutoRefresh(isChecked)
+            }
+        }
+        b.seekOverlayBubbleSize.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val clamped = (44 + progress).coerceIn(44, 112)
+                b.tvOverlayBubbleSize.text = "Kích thước nút nổi: $clamped dp"
+                if (fromUser && !suppressSettingsListeners) {
+                    prefs.bubbleSizeDp = clamped
+                    renderBubbleUi()
+                    updateBubbleWindowLayout()
+                }
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+        b.rgKeyboardMode.setOnCheckedChangeListener { _, checkedId ->
+            if (suppressSettingsListeners) return@setOnCheckedChangeListener
+            val useBuiltIn = checkedId == R.id.rbKeyboardBuiltIn
+            prefs.useBuiltInKeyboard = useBuiltIn
+            kbHelper?.applyKeyboardMode(useBuiltIn)
+            renderKeyboardModeRadioColors(b)
+            if (useBuiltIn) {
+                restoreMenuNoFocus()
+            } else {
+                kbHelper?.hide()
+            }
+        }
+        b.btnCloseService.setOnClickListener { mainHandler.post { stopSelf() } }
+
+        // Action Sheet
+        b.actionSheetOverlay.setOnClickListener { dismissSheet() }
+        b.actionSheetCard.setOnClickListener { }
+        b.btnSheetTopClose.setOnClickListener { dismissSheet() }
+        b.btnSheetClose.setOnClickListener { dismissSheet() }
+        b.btnSheetFreeze.setOnClickListener { performSheetFreeze() }
+        b.btnSheetWatch.setOnClickListener { performSheetWatch() }
+        b.btnSheetWriteRoot.setOnClickListener { performSheetWrite() }
+        b.btnSheetCopyAddr.setOnClickListener { performSheetCopyAddr() }
+        b.btnApplyBatchEdit.setOnClickListener { performApplyBatchEdit() }
+
+        bindDataTypeSheet(b)
 
         menuParams = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -658,50 +759,69 @@ class FloatingOverlayService : Service() {
         }
 
         applyStealthToMenuParams(allowKeyboardFocus = false)
-        applyAccessibilityStealth(view, prefs.antiDetectMenu)
-        return view to owner
+        applyAccessibilityStealth(b.root, prefs.antiDetectMenu)
+
+        // Initial render of all sections
+        renderTabs(b)
+        renderHeader(b)
+        renderProcessesTab(b)
+        renderMemoryOperatorUi(b)
+        renderMemoryResults(b)
+        renderMemoryCopyButtons(b)
+        renderLiveBadges(b)
+        renderEditorTab(b)
+        renderSpeedTab(b)
+        renderSettingsTab(b)
+        renderActionSheet(b)
+
+        return b
     }
 
     private fun destroyMenuView() {
-        val mv = menuComposeView
-        val owner = menuLifecycleOwner
-        menuComposeView = null
-        menuLifecycleOwner = null
-        owner?.onStop()
-        try {
-            mv?.disposeComposition()
-        } catch (_: Throwable) {
-        }
-        if (mv != null && mv.isAttachedToWindow) {
+        val b = menuBinding
+        saveMenuInputsBeforeDestroy(b)
+        menuBinding = null
+        kbHelper = null
+        processAdapter = null
+        resultAdapter = null
+        freezeAdapter = null
+        if (b != null && b.root.isAttachedToWindow) {
             try {
-                windowManager.removeView(mv)
+                windowManager.removeView(b.root)
             } catch (_: Exception) {
             }
         }
-        owner?.onDestroy()
+    }
+
+    private fun saveMenuInputsBeforeDestroy(b: OverlayMenuBinding?) {
+        if (b == null) return
+        savedProcessSearch = b.etProcessSearch.text?.toString().orEmpty()
+        savedScanValue = b.etScanValue.text?.toString().orEmpty()
+        savedSpeedCustomInput = b.etSpeedCustom.text?.toString().orEmpty()
+        savedSpeedBindAddrInput = b.etSpeedBindAddr.text?.toString().orEmpty()
+        savedCustomRegionFilter = b.etCustomRegionFilter.text?.toString().orEmpty()
+        savedOverlayPackage = b.etOverlayPackage.text?.toString().orEmpty()
+        savedOverlayPid = b.etOverlayPid.text?.toString().orEmpty()
+        savedOverlayToken = b.etOverlayToken.text?.toString().orEmpty()
     }
 
     private fun showMenu() {
         if (isMenuVisible) return
         try {
             destroyMenuView()
-            val (mv, owner) = createFreshMenuView()
-            menuComposeView = mv
-            menuLifecycleOwner = owner
+            val b = createFreshMenuView()
+            menuBinding = b
             syncHeaderAndFields()
 
             applyStealthToBubbleParams(menuIsOpen = true)
-            bubbleComposeView.visibility = View.GONE
+            bubbleBinding.root.visibility = View.GONE
             updateBubbleWindowLayout()
 
             applyStealthToMenuParams(allowKeyboardFocus = false)
-            applyAccessibilityStealth(mv, prefs.antiDetectMenu)
-            windowManager.addView(mv, menuParams)
-            if (mv.isAttachedToWindow) {
-                owner.onResume()
-            }
+            applyAccessibilityStealth(b.root, prefs.antiDetectMenu)
+            windowManager.addView(b.root, menuParams)
             isMenuVisible = true
-            if (uiState.currentTabIndex == 0) {
+            if (currentTabIndex == 0) {
                 loadProcessesList()
             }
             updateLiveRefreshLoop()
@@ -709,7 +829,7 @@ class FloatingOverlayService : Service() {
             isMenuVisible = false
             destroyMenuView()
             applyStealthToBubbleParams(menuIsOpen = false)
-            bubbleComposeView.visibility = View.VISIBLE
+            bubbleBinding.root.visibility = View.VISIBLE
             updateBubbleWindowLayout()
             val msg = "Không mở được menu nổi: ${t.javaClass.simpleName}: ${t.message}"
             prefs.lastOverlayError = msg
@@ -725,7 +845,7 @@ class FloatingOverlayService : Service() {
                     autoResolveAndStart()
                 } else {
                     syncHeaderAndFields(true)
-                    when (uiState.currentTabIndex) {
+                    when (currentTabIndex) {
                         1 -> refreshResults()
                         2 -> refreshFreezeList()
                         3 -> refreshSpeedStatus()
@@ -737,43 +857,202 @@ class FloatingOverlayService : Service() {
     }
 
     private fun hideMenu() {
-        if (!isMenuVisible && menuComposeView == null) return
+        if (!isMenuVisible && menuBinding == null) return
         stopLiveRefreshLoop()
-        hideBuiltInKeyboard()
+        kbHelper?.hide()
         restoreMenuNoFocus()
         isMenuVisible = false
-        uiState.activeSheet = ActiveSheet.NONE
+        activeSheet = ActiveSheet.NONE
         destroyMenuView()
         applyStealthToBubbleParams(menuIsOpen = false)
-        bubbleComposeView.visibility = View.VISIBLE
+        bubbleBinding.root.visibility = View.VISIBLE
         updateBubbleWindowLayout()
-        bubbleComposeView.requestLayout()
+        bubbleBinding.root.requestLayout()
     }
 
     private fun selectMainTab(index: Int) {
-        uiState.currentTabIndex = index
-        hideBuiltInKeyboard()
-
+        currentTabIndex = index
+        kbHelper?.hide()
+        menuBinding?.let { b ->
+            renderTabs(b)
+        }
         when (index) {
             0 -> loadProcessesList()
             1 -> if (prefs.pid > 0 && prefs.token.isNotBlank()) refreshResults()
             2 -> if (prefs.pid > 0 && prefs.token.isNotBlank()) refreshFreezeList()
             3 -> if (prefs.pid > 0 && prefs.token.isNotBlank()) refreshSpeedStatus() else renderSpeedUi()
-            4 -> if (!uiState.showingScanEngineSettings) refreshRegionSizesFromDaemon()
+            4 -> if (!showingScanEngineSettings) refreshRegionSizesFromDaemon()
         }
         updateLiveRefreshLoop()
     }
 
+    private fun renderHeader(b: OverlayMenuBinding) {
+        b.tvHeaderPid.text = if (prefs.pid > 0) "PID: ${prefs.pid}" else "PID: ----"
+        b.dotPidStatus.setBackgroundResource(
+            if (isConnected == false) R.drawable.bg_dot_amber else R.drawable.bg_dot_emerald
+        )
+        val (_, tierColorRes) = speedTierNameAndColorRes(currentSpeedRate)
+        b.tvHeaderSpeed.text = "⚡ ${formatSpeedRateLabel(currentSpeedRate)}"
+        b.tvHeaderSpeed.setTextColor(ContextCompat.getColor(this, tierColorRes))
+    }
+
+    private fun renderTabs(b: OverlayMenuBinding) {
+        val tabSpecs = listOf(
+            Triple(b.btnTabProcesses, b.ivTabProcesses, b.tvTabProcesses),
+            Triple(b.btnTabMemory, b.ivTabMemory, b.tvTabMemory),
+            Triple(b.btnTabEditor, b.ivTabEditor, b.tvTabEditor),
+            Triple(b.btnTabSpeed, b.ivTabSpeed, b.tvTabSpeed),
+            Triple(b.btnTabSettings, b.ivTabSettings, b.tvTabSettings)
+        )
+        val pages = listOf(b.tabProcesses, b.tabMemory, b.tabEditor, b.tabSpeed, b.tabSettings)
+        val cyan = ContextCompat.getColor(this, R.color.rd_accent_cyan)
+        val secondary = ContextCompat.getColor(this, R.color.rd_text_secondary)
+
+        tabSpecs.forEachIndexed { i, (container, icon, label) ->
+            val active = i == currentTabIndex
+            container.setBackgroundResource(if (active) R.drawable.bg_card_selected else R.drawable.bg_card_glass)
+            icon.setColorFilter(if (active) cyan else secondary)
+            label.setTextColor(if (active) cyan else secondary)
+            pages[i].visibility = if (active) View.VISIBLE else View.GONE
+        }
+    }
+
+    private fun renderProcessesTab(b: OverlayMenuBinding) {
+        b.tvAttachedTitle.text = when {
+            prefs.pid > 0 && prefs.packageName.isNotBlank() -> {
+                if (cachedAttachedPkg == prefs.packageName) cachedAttachedLabel
+                else prefs.packageName.trim().substringBefore(':').substringBefore(' ').substringAfterLast('.')
+                    .ifEmpty { prefs.packageName }
+            }
+            prefs.pid > 0 -> "Attached Target"
+            else -> "No Target Attached"
+        }
+        val icon = if (prefs.pid > 0 && prefs.packageName.isNotBlank() && cachedAttachedPkg == prefs.packageName) {
+            cachedAttachedIcon
+        } else {
+            null
+        }
+        if (icon != null) {
+            b.ivAttachedIcon.setImageDrawable(icon)
+            b.ivAttachedIcon.visibility = View.VISIBLE
+        } else {
+            b.ivAttachedIcon.visibility = View.GONE
+        }
+        b.tvAttachedPidBadge.text = if (prefs.pid > 0) "PID ${prefs.pid}" else "NONE"
+        renderProcessesFilterButtons(b)
+    }
+
+    private fun renderProcessesFilterButtons(b: OverlayMenuBinding) {
+        val allCount = allProcesses.size
+        val userCount = allProcesses.count { !it.isSystemApp }
+        b.btnFilterAll.text = "ALL ($allCount)"
+        b.btnFilterUser.text = "USER ($userCount)"
+
+        val allActive = processFilterMode == UserAppListAdapter.FilterMode.ALL
+        b.btnFilterAll.setBackgroundResource(if (allActive) R.drawable.bg_pill_teal else R.drawable.bg_card_glass)
+        b.btnFilterAll.setTextColor(
+            ContextCompat.getColor(this, if (allActive) R.color.rd_text_primary else R.color.rd_text_secondary)
+        )
+
+        val userActive = processFilterMode == UserAppListAdapter.FilterMode.USER
+        b.btnFilterUser.setBackgroundResource(if (userActive) R.drawable.bg_pill_teal else R.drawable.bg_card_glass)
+        b.btnFilterUser.setTextColor(
+            ContextCompat.getColor(this, if (userActive) R.color.rd_text_primary else R.color.rd_text_secondary)
+        )
+    }
+
+    private fun showOperatorPicker() {
+        val b = menuBinding ?: return
+        val opRows = listOf(
+            b.opItemExact to ScanOp.EXACT,
+            b.opItemChanged to ScanOp.CHANGED,
+            b.opItemUnchanged to ScanOp.UNCHANGED,
+            b.opItemIncreased to ScanOp.INCREASED,
+            b.opItemDecreased to ScanOp.DECREASED,
+            b.opItemUnknown to ScanOp.UNKNOWN
+        )
+        opRows.forEach { (row, op) ->
+            row.setBackgroundResource(
+                if (op == currentScanOp) R.drawable.bg_card_selected else R.drawable.bg_input
+            )
+        }
+        b.operatorPickerOverlay.visibility = View.VISIBLE
+    }
+
+    private fun renderMemoryOperatorUi(b: OverlayMenuBinding) {
+        b.btnScanOperator.text = "${currentScanOp.symbol} ▾"
+        b.tvOperatorHint.text = currentScanOp.hint
+    }
+
+    private fun renderMemoryResults(b: OverlayMenuBinding, highlightChanges: Boolean = false) {
+        b.tvResultsCount.text = resultsCountText
+        resultAdapter?.submit(scanResults, highlightChanges)
+        val watching = watchJob?.isActive == true
+        if (watching) {
+            b.scrollWatchValues.visibility = View.VISIBLE
+            b.btnWatchStop.visibility = View.VISIBLE
+            b.rvResults.visibility = View.GONE
+            b.tvMemoryEmpty.visibility = View.GONE
+        } else if (scanResults.isEmpty()) {
+            b.scrollWatchValues.visibility = View.GONE
+            b.btnWatchStop.visibility = View.GONE
+            b.rvResults.visibility = View.GONE
+            b.tvMemoryEmpty.visibility = View.VISIBLE
+            b.tvMemoryEmpty.text = memoryEmptyText
+        } else {
+            b.scrollWatchValues.visibility = View.GONE
+            b.btnWatchStop.visibility = View.GONE
+            b.rvResults.visibility = View.VISIBLE
+            b.tvMemoryEmpty.visibility = View.GONE
+        }
+    }
+
+    private fun renderMemoryCopyButtons(b: OverlayMenuBinding) {
+        b.btnMemoryCopySameCell.isEnabled = !copySameCellBusy
+        b.btnMemoryCopySameCell.alpha = if (copySameCellBusy) 0.55f else 1f
+        b.btnMemoryCopyAll.isEnabled = !copyAllBusy
+        b.btnMemoryCopyAll.alpha = if (copyAllBusy) 0.55f else 1f
+    }
+
+    private fun renderLiveBadges(b: OverlayMenuBinding) {
+        val enabled = prefs.liveAutoRefresh
+        val text = if (enabled) "● LIVE" else "○ PAUSED"
+        val bgRes = if (enabled) R.drawable.bg_badge_emerald else R.drawable.bg_badge_inactive
+        val color = ContextCompat.getColor(
+            this,
+            if (enabled) R.color.rd_accent_emerald else R.color.rd_text_secondary
+        )
+        b.btnToggleLiveMemory.text = text
+        b.btnToggleLiveMemory.setBackgroundResource(bgRes)
+        b.btnToggleLiveMemory.setTextColor(color)
+
+        b.btnToggleLiveEditor.text = text
+        b.btnToggleLiveEditor.setBackgroundResource(bgRes)
+        b.btnToggleLiveEditor.setTextColor(color)
+    }
+
+    private fun renderEditorTab(b: OverlayMenuBinding, highlightChanges: Boolean = false) {
+        b.tvEditorCount.text = editorCountText
+        freezeAdapter?.submit(editorEntries, highlightChanges)
+        val empty = editorEntries.isEmpty()
+        b.layoutEditorEmpty.visibility = if (empty) View.VISIBLE else View.GONE
+        b.rvFreeze.visibility = if (empty) View.GONE else View.VISIBLE
+        b.btnEditorDeleteAll.isEnabled = editorDeleteAllEnabled
+        b.btnEditorDeleteAll.alpha = if (editorDeleteAllEnabled) 1f else 0.55f
+    }
+
     private fun startWatchPolling() {
         if (watchJob?.isActive == true) return
-        uiState.isWatching = true
-        uiState.watchValuesText = "Đang chờ giá trị..."
+        menuBinding?.let { b ->
+            b.tvWatchValues.text = "Đang chờ giá trị..."
+            renderMemoryResults(b)
+        }
         watchJob = serviceScope.launch {
             while (isActive) {
                 val pid = prefs.pid
                 if (pid > 0) {
                     val rows = RamDaemonClient.readWatchSnapshot(this@FloatingOverlayService, pid)
-                    uiState.watchValuesText = if (rows.isEmpty()) {
+                    val txt = if (rows.isEmpty()) {
                         "Đang chờ giá trị..."
                     } else {
                         rows.joinToString("\n") { r ->
@@ -781,6 +1060,7 @@ class FloatingOverlayService : Service() {
                             else "${r.addrHex}  ${r.cur}   (cũ: ${r.prev})"
                         }
                     }
+                    menuBinding?.tvWatchValues?.text = txt
                 }
                 delay(16L)
             }
@@ -790,7 +1070,7 @@ class FloatingOverlayService : Service() {
     private fun stopWatchPolling() {
         watchJob?.cancel()
         watchJob = null
-        uiState.isWatching = false
+        menuBinding?.let { renderMemoryResults(it) }
         updateLiveRefreshLoop()
     }
 
@@ -801,15 +1081,19 @@ class FloatingOverlayService : Service() {
 
     private fun toggleLiveAutoRefresh(newValue: Boolean = !prefs.liveAutoRefresh) {
         prefs.liveAutoRefresh = newValue
-        uiState.liveAutoRefresh = newValue
+        menuBinding?.let { b ->
+            renderLiveBadges(b)
+            suppressSettingsListeners = true
+            b.cbOverlayLiveRefresh.isChecked = newValue
+            suppressSettingsListeners = false
+        }
         updateLiveRefreshLoop()
     }
 
     private fun updateLiveRefreshLoop() {
-        val tab = uiState.currentTabIndex
         val shouldRun = isMenuVisible && (
-            tab == 3 ||
-                (prefs.liveAutoRefresh && (tab == 1 || tab == 2))
+            currentTabIndex == 3 ||
+                (prefs.liveAutoRefresh && (currentTabIndex == 1 || currentTabIndex == 2))
             )
         if (!shouldRun) {
             stopLiveRefreshLoop()
@@ -821,26 +1105,26 @@ class FloatingOverlayService : Service() {
                 delay(LIVE_REFRESH_INTERVAL_MS)
                 if (!isMenuVisible) break
                 if (prefs.pid <= 0 || prefs.token.isBlank()) continue
-                if (uiState.activeSheet != ActiveSheet.NONE) continue
+                if (activeSheet != ActiveSheet.NONE) continue
 
-                when (uiState.currentTabIndex) {
+                when (currentTabIndex) {
                     1 -> {
                         if (!prefs.liveAutoRefresh) break
                         if (isScanBusy) continue
                         if (watchJob?.isActive == true) continue
                         if (isResultsScrolling) continue
-                        if (uiState.scanResults.isEmpty()) continue
+                        if (scanResults.isEmpty()) continue
                         refreshResultsSilent()
                     }
                     2 -> {
                         if (!prefs.liveAutoRefresh) break
                         if (isScanBusy) continue
                         if (isEditorScrolling) continue
-                        if (uiState.editorEntries.isEmpty()) continue
+                        if (editorEntries.isEmpty()) continue
                         refreshFreezeListSilent()
                     }
                     3 -> {
-                        if (isSpeedBusy || uiState.isHoldTurboActive) continue
+                        if (isSpeedBusy || isHoldTurboActive) continue
                         refreshSpeedStatusSilent()
                     }
                     else -> break
@@ -857,9 +1141,12 @@ class FloatingOverlayService : Service() {
                 prefs.pid = 0
                 prefs.token = ""
                 prefs.packageName = ""
-                uiState.overlayPidInput = ""
-                uiState.overlayTokenInput = ""
-                uiState.overlayPackageInput = ""
+                savedOverlayPid = ""
+                savedOverlayToken = ""
+                savedOverlayPackage = ""
+                kbHelper?.setFieldTextProgrammatically(KbFieldId.OVERLAY_PID, "")
+                kbHelper?.setFieldTextProgrammatically(KbFieldId.OVERLAY_TOKEN, "")
+                kbHelper?.setFieldTextProgrammatically(KbFieldId.OVERLAY_PACKAGE, "")
                 syncHeaderAndFields(false)
             }
             loadProcessesList()
@@ -873,14 +1160,16 @@ class FloatingOverlayService : Service() {
                 this@FloatingOverlayService,
                 useRoot = prefs.useRoot
             )
-            uiState.allProcesses = apps
+            allProcesses = apps
+            processAdapter?.submitList(apps)
+            menuBinding?.let { renderProcessesFilterButtons(it) }
         }
     }
 
     private fun performNewSearch() {
         val selectedTypes = getSelectedDataTypesList()
         val typesCsv = selectedTypes.joinToString(",")
-        if (uiState.currentScanOp == ScanOp.UNKNOWN) {
+        if (currentScanOp == ScanOp.UNKNOWN) {
             val snapType = when {
                 selectedTypes.size == 1 -> selectedTypes.first()
                 "INT" in selectedTypes -> "INT"
@@ -893,28 +1182,30 @@ class FloatingOverlayService : Service() {
             runScanWithRegions("scan $snapType all") { out ->
                 val mbMatch = Regex("snapshot\\s+([0-9.]+)\\s+MB", RegexOption.IGNORE_CASE).find(out)
                 val mbText = mbMatch?.groupValues?.get(1)?.let { "$it MB" } ?: "OK"
-                uiState.scanResults = emptyList()
-                uiState.changedResultPositions = emptySet()
-                uiState.resultsCountText = "Snapshot $mbText ($snapType)"
-                uiState.memoryEmptyText =
+                scanResults = emptyList()
+                resultsCountText = "Snapshot $mbText ($snapType)"
+                memoryEmptyText =
                     "Đã chụp snapshot $mbText ($snapType).\nVào game làm giá trị thay đổi (hoặc giữ nguyên),\nrồi chọn toán tử (!=, ==, >, <, =) và bấm Next Scan."
+                menuBinding?.let { renderMemoryResults(it) }
             }
             return
         }
-        val v = uiState.scanValue.trim()
+        val v = (menuBinding?.etScanValue?.text?.toString() ?: savedScanValue).trim()
+        savedScanValue = v
         if (v.isEmpty()) {
             logConsole("Nhập giá trị cần tìm")
             return
         }
-        uiState.memoryEmptyText = "No matches found.\nEnter target value and tap Search."
+        memoryEmptyText = "No matches found.\nEnter target value and tap Search."
         runScanWithRegions("scan $typesCsv $v") { refreshResults() }
     }
 
     private fun performNextScan() {
         if (isScanBusy) return
-        val cmd = when (uiState.currentScanOp) {
+        val cmd = when (currentScanOp) {
             ScanOp.EXACT -> {
-                val v = uiState.scanValue.trim()
+                val v = (menuBinding?.etScanValue?.text?.toString() ?: savedScanValue).trim()
+                savedScanValue = v
                 if (v.isEmpty()) {
                     logConsole("Nhập giá trị mới để lọc")
                     return
@@ -929,11 +1220,13 @@ class FloatingOverlayService : Service() {
         }
         isScanBusy = true
         var gotResponse = false
-        uiState.resultsCountText = "Đang lọc..."
+        resultsCountText = "Đang lọc..."
+        menuBinding?.tvResultsCount?.text = resultsCountText
         runDaemonCommand(cmd, onFinish = {
             isScanBusy = false
-            if (!gotResponse && uiState.resultsCountText == "Đang lọc...") {
-                uiState.resultsCountText = "${uiState.scanResults.size} matches"
+            if (!gotResponse && resultsCountText == "Đang lọc...") {
+                resultsCountText = "${scanResults.size} matches"
+                menuBinding?.tvResultsCount?.text = resultsCountText
             }
         }) { out ->
             gotResponse = true
@@ -941,7 +1234,8 @@ class FloatingOverlayService : Service() {
                 out.startsWith("Loi so sanh") ||
                 out.startsWith("Dang o dang snapshot")
             ) {
-                uiState.resultsCountText = "Chưa có dữ liệu"
+                resultsCountText = "Chưa có dữ liệu"
+                menuBinding?.tvResultsCount?.text = resultsCountText
                 logConsole(out.lines().firstOrNull() ?: out)
             } else {
                 refreshResults()
@@ -951,15 +1245,15 @@ class FloatingOverlayService : Service() {
 
     private fun performResetScan() {
         runDaemonCommand("reset") {
-            uiState.scanResults = emptyList()
-            uiState.changedResultPositions = emptySet()
-            uiState.resultsCountText = "0 matches"
-            uiState.memoryEmptyText = "No matches found.\nEnter target value and tap Search."
+            scanResults = emptyList()
+            resultsCountText = "0 matches"
+            memoryEmptyText = "No matches found.\nEnter target value and tap Search."
+            menuBinding?.let { renderMemoryResults(it) }
         }
     }
 
     private fun copyResultsToEditor(onlySameCell: Boolean) {
-        val items = uiState.scanResults
+        val items = scanResults
         if (items.isEmpty()) {
             logConsole("Chưa có kết quả tìm được để copy sang Editor")
             return
@@ -968,12 +1262,13 @@ class FloatingOverlayService : Service() {
             logConsole("Chưa kết nối PID")
             return
         }
-        if (uiState.copySameCellBusy || uiState.copyAllBusy) return
+        if (copySameCellBusy || copyAllBusy) return
         if (onlySameCell) {
-            uiState.copySameCellBusy = true
+            copySameCellBusy = true
         } else {
-            uiState.copyAllBusy = true
+            copyAllBusy = true
         }
+        menuBinding?.let { renderMemoryCopyButtons(it) }
 
         val modeArg = if (onlySameCell) "same" else "all"
         serviceScope.launch {
@@ -1048,23 +1343,25 @@ class FloatingOverlayService : Service() {
                 refreshFreezeList()
             } finally {
                 if (onlySameCell) {
-                    uiState.copySameCellBusy = false
+                    copySameCellBusy = false
                 } else {
-                    uiState.copyAllBusy = false
+                    copyAllBusy = false
                 }
+                menuBinding?.let { renderMemoryCopyButtons(it) }
             }
         }
     }
 
     private fun performEditorDeleteAll() {
-        val prevItems = uiState.editorEntries
-        uiState.editorEntries = emptyList()
-        uiState.changedEditorPositions = emptySet()
-        uiState.editorCountText = "0 saved"
+        val prevItems = editorEntries
+        editorEntries = emptyList()
+        editorCountText = "0 saved"
         SavedFreezeStore.clear(this, prefs.packageName)
+        menuBinding?.let { renderEditorTab(it) }
         if (prefs.pid <= 0) return
 
-        uiState.editorDeleteAllEnabled = false
+        editorDeleteAllEnabled = false
+        menuBinding?.let { renderEditorTab(it) }
         serviceScope.launch {
             try {
                 if (prefs.token.isBlank()) {
@@ -1086,7 +1383,8 @@ class FloatingOverlayService : Service() {
                 }
                 refreshFreezeList()
             } finally {
-                uiState.editorDeleteAllEnabled = true
+                editorDeleteAllEnabled = true
+                menuBinding?.let { renderEditorTab(it) }
             }
         }
     }
@@ -1096,23 +1394,134 @@ class FloatingOverlayService : Service() {
             serviceScope.launch {
                 val reply = RamDaemonClient.sendSocketCommand(prefs.pid, prefs.token, "regions_info")
                 if (reply.ok) {
-                    uiState.cachedRegionSizes = RamDaemonClient.parseRegionSizes(reply.output)
+                    cachedRegionSizes = RamDaemonClient.parseRegionSizes(reply.output)
+                    menuBinding?.let { renderRegionsUi(it) }
                 }
             }
         }
     }
 
+    private fun speedRateToSliderProgress(rate: Double): Int {
+        val clamped = rate.coerceIn(0.1, 500.0)
+        val minLog = log10(0.1)
+        val maxLog = log10(500.0)
+        val pos = ((log10(clamped) - minLog) / (maxLog - minLog)).coerceIn(0.0, 1.0)
+        return (pos * 1000.0).toInt()
+    }
+
+    private fun sliderPosToSpeedRate(pos: Float): Double {
+        val minLog = log10(0.1)
+        val maxLog = log10(500.0)
+        val raw = 10.0.pow(minLog + pos.coerceIn(0f, 1f) * (maxLog - minLog))
+        for (p in speedPresets) {
+            if (abs(raw - p) / p < 0.045) return p
+        }
+        return when {
+            raw < 1.0 -> round(raw * 10.0) / 10.0
+            raw < 10.0 -> round(raw * 2.0) / 2.0
+            raw < 100.0 -> round(raw)
+            else -> (round(raw / 5.0) * 5.0)
+        }.coerceIn(0.1, 500.0)
+    }
+
+    private fun renderSpeedHeroDisplay(b: OverlayMenuBinding) {
+        val displayRate = speedPreviewRate ?: currentSpeedRate
+        val displayLabel = formatSpeedRateLabel(displayRate)
+        val (tierName, tierColorRes) = speedTierNameAndColorRes(displayRate)
+        val tierColor = ContextCompat.getColor(this, tierColorRes)
+        b.tvSpeedTierBadge.text = tierName
+        b.tvSpeedTierBadge.setTextColor(tierColor)
+        b.tvSpeedHeroValue.text = displayLabel
+        b.tvSpeedHeroValue.setTextColor(tierColor)
+    }
+
+    private fun renderSpeedTab(b: OverlayMenuBinding) {
+        renderSpeedHeroDisplay(b)
+        b.tvSpeedTelemetry.text = computeSpeedTelemetryText()
+
+        b.btnSpeedEnableWrap.isEnabled = !isSpeedInjectBusy
+        b.btnSpeedEnableWrap.alpha = if (isSpeedInjectBusy) 0.55f else 1f
+        b.btnSpeedDisableWrap.isEnabled = !isSpeedInjectBusy
+        b.btnSpeedDisableWrap.alpha = if (isSpeedInjectBusy) 0.55f else 1f
+
+        val presetButtons = listOf(
+            Triple(b.btnSpeedPreset01, 0.1, R.color.rd_accent_blue),
+            Triple(b.btnSpeedPreset1, 1.0, R.color.rd_text_primary),
+            Triple(b.btnSpeedPreset3, 3.0, R.color.rd_accent_emerald),
+            Triple(b.btnSpeedPreset5, 5.0, R.color.rd_accent_emerald),
+            Triple(b.btnSpeedPreset10, 10.0, R.color.rd_accent_cyan),
+            Triple(b.btnSpeedPreset50, 50.0, R.color.rd_accent_amber),
+            Triple(b.btnSpeedPreset500, 500.0, R.color.rd_accent_red)
+        )
+        presetButtons.forEach { (btn, presetVal, idleColorRes) ->
+            val isActive = abs(currentSpeedRate - presetVal) / max(presetVal, 0.1) < 0.02
+            if (isActive) {
+                val isHyper = presetVal >= 100.0
+                btn.setBackgroundResource(
+                    if (isHyper) R.drawable.bg_speed_preset_hyper else R.drawable.bg_speed_preset_active
+                )
+                btn.setTextColor(
+                    if (isHyper) Color.WHITE else ContextCompat.getColor(this, R.color.rd_bg_dark)
+                )
+            } else {
+                btn.setBackgroundResource(R.drawable.bg_speed_preset_normal)
+                btn.setTextColor(ContextCompat.getColor(this, idleColorRes))
+            }
+        }
+
+        val displayRate = speedPreviewRate ?: currentSpeedRate
+        suppressSpeedSeekListener = true
+        b.seekSpeedRate.progress = speedRateToSliderProgress(displayRate)
+        suppressSpeedSeekListener = false
+
+        val burst = prefs.speedBurstRate
+        val burstButtons = listOf(
+            Triple(b.btnBurstRate50, 50.0, R.color.rd_accent_amber),
+            Triple(b.btnBurstRate100, 100.0, R.color.rd_accent_cyan),
+            Triple(b.btnBurstRate500, 500.0, R.color.rd_accent_red)
+        )
+        burstButtons.forEach { (btn, rateVal, idleColorRes) ->
+            val active = abs(burst - rateVal) < 1.0
+            if (active && rateVal >= 500.0) {
+                btn.setBackgroundResource(R.drawable.bg_speed_preset_hyper)
+                btn.setTextColor(Color.WHITE)
+            } else if (active) {
+                btn.setBackgroundResource(R.drawable.bg_pill_teal)
+                btn.setTextColor(ContextCompat.getColor(this, R.color.rd_accent_cyan))
+            } else {
+                btn.setBackgroundResource(R.drawable.bg_button_secondary)
+                btn.setTextColor(ContextCompat.getColor(this, idleColorRes))
+            }
+        }
+
+        val burstStr = formatSpeedRateLabel(burst)
+        b.tvHoldTurboHint.text = "Nhấn giữ nút ⚡ cạnh nút nổi để chạy $burstStr, buông tay lập tức về 1x"
+        b.cbSpeedHoldTurbo.text = "Hiện nút ⚡ cạnh nút nổi (giữ $burstStr, buông về 1x)"
+
+        suppressSpeedCheckListeners = true
+        b.cbSpeedHoldTurbo.isChecked = prefs.speedHoldTurbo
+        b.cbSpeedHookSleep.isChecked = prefs.speedHookSleep
+        b.cbSpeedMiniHud.isChecked = prefs.speedMiniHud
+        suppressSpeedCheckListeners = false
+    }
+
     private fun renderSpeedUi() {
-        uiState.speedHookSleep = prefs.speedHookSleep
-        uiState.speedMiniHud = prefs.speedMiniHud
-        uiState.speedBurstRate = prefs.speedBurstRate
-        uiState.speedHoldTurbo = prefs.speedHoldTurbo
-        updateSpeedTelemetryText()
+        renderBubbleUi()
+        menuBinding?.let { b ->
+            renderHeader(b)
+            renderSpeedTab(b)
+        }
+    }
+
+    private fun selectBurstRate(rate: Double) {
+        prefs.speedBurstRate = rate
+        renderSpeedUi()
     }
 
     private fun startHoldTurbo() {
-        if (prefs.pid <= 0 || uiState.isHoldTurboActive) return
-        uiState.isHoldTurboActive = true
+        if (prefs.pid <= 0 || isHoldTurboActive) return
+        isHoldTurboActive = true
+        renderBubbleUi()
         val burstRate = prefs.speedBurstRate.coerceIn(5.0, 500.0)
         val sleepFlag = if (prefs.speedHookSleep) 1 else 0
         val rateStr = String.format(Locale.US, "%.2f", burstRate).trimEnd('0').trimEnd('.')
@@ -1121,15 +1530,15 @@ class FloatingOverlayService : Service() {
             if (prefs.token.isBlank()) {
                 reconnectDaemon(forceRestart = false)
             }
-            if (!uiState.isHoldTurboActive || prefs.pid <= 0 || prefs.token.isBlank()) return@launch
+            if (!isHoldTurboActive || prefs.pid <= 0 || prefs.token.isBlank()) return@launch
             val reply = RamDaemonClient.sendSocketCommand(prefs.pid, prefs.token, "speed_set $rateStr $sleepFlag")
             val parsed = RamDaemonClient.parseSpeedReply(reply.output)
-            if (reply.ok && parsed != null && uiState.isHoldTurboActive) {
+            if (reply.ok && parsed != null && isHoldTurboActive) {
                 lastSpeedStatus = parsed
-                uiState.currentSpeedRate = parsed.rate
+                currentSpeedRate = parsed.rate
                 renderSpeedUi()
             } else if (!reply.ok || parsed == null) {
-                uiState.isHoldTurboActive = false
+                isHoldTurboActive = false
                 val err = reply.output.trim().removePrefix("SPEED_ERR").trim()
                     .ifEmpty { "Chưa kích hoạt Speed Engine hoặc chưa gắn TimeScale" }
                 lastSpeedError = err
@@ -1139,11 +1548,11 @@ class FloatingOverlayService : Service() {
     }
 
     private fun stopHoldTurbo() {
-        if (!uiState.isHoldTurboActive) return
-        uiState.isHoldTurboActive = false
+        if (!isHoldTurboActive) return
+        isHoldTurboActive = false
         holdTurboJob?.cancel()
         val sleepFlag = if (prefs.speedHookSleep) 1 else 0
-        uiState.currentSpeedRate = 1.0
+        currentSpeedRate = 1.0
         renderSpeedUi()
         if (prefs.pid <= 0 || prefs.token.isBlank()) return
         holdTurboJob = serviceScope.launch {
@@ -1151,7 +1560,7 @@ class FloatingOverlayService : Service() {
             val parsed = RamDaemonClient.parseSpeedReply(reply.output)
             if (reply.ok && parsed != null) {
                 lastSpeedStatus = parsed
-                uiState.currentSpeedRate = parsed.rate
+                currentSpeedRate = parsed.rate
                 renderSpeedUi()
             }
         }
@@ -1161,7 +1570,7 @@ class FloatingOverlayService : Service() {
         var nearestIdx = 1
         var bestDist = Double.MAX_VALUE
         for (i in speedPresets.indices) {
-            val d = abs(log10(uiState.currentSpeedRate.coerceIn(0.1, 500.0)) - log10(speedPresets[i]))
+            val d = abs(log10(currentSpeedRate.coerceIn(0.1, 500.0)) - log10(speedPresets[i]))
             if (d < bestDist) {
                 bestDist = d
                 nearestIdx = i
@@ -1202,7 +1611,11 @@ class FloatingOverlayService : Service() {
         }
     }
 
-    private fun updateSpeedTelemetryText() {
+    private fun computeSpeedTelemetryText(): String {
+        if (isSpeedInjectBusy) {
+            return menuBinding?.tvSpeedTelemetry?.text?.toString()
+                ?: "Đang xử lý Speed Engine..."
+        }
         val st = lastSpeedStatus
         val engineParts = mutableListOf<String>()
         if (st.clockActive) {
@@ -1216,7 +1629,7 @@ class FloatingOverlayService : Service() {
         if (st.boundActive && st.boundAddr.isNotBlank()) {
             engineParts.add("TimeScale: ${st.boundAddr} (base ${st.boundBase})")
         }
-        uiState.speedTelemetryText = if (engineParts.isNotEmpty()) {
+        return if (engineParts.isNotEmpty()) {
             "⚡ ${engineParts.joinToString(" · ")}"
         } else if (lastSpeedError.isNotBlank()) {
             if (lastSpeedError == "Không thể tăng tốc") {
@@ -1232,22 +1645,22 @@ class FloatingOverlayService : Service() {
     private suspend fun refreshSpeedStatusSilent() {
         if (prefs.pid <= 0 || prefs.token.isBlank()) return
         val reply = RamDaemonClient.sendSocketCommand(prefs.pid, prefs.token, "speed_status")
-        if (!isMenuVisible || uiState.currentTabIndex != 3 || isSpeedBusy || uiState.isHoldTurboActive) return
+        if (!isMenuVisible || currentTabIndex != 3 || isSpeedBusy || isHoldTurboActive) return
         if (reply.ok) {
             val parsed = RamDaemonClient.parseSpeedReply(reply.output)
             if (parsed != null) {
                 val stateChanged = (parsed.clockActive != lastSpeedStatus.clockActive) ||
                     (parsed.boundActive != lastSpeedStatus.boundActive) ||
-                    (abs(parsed.rate - uiState.currentSpeedRate) > 0.01 && (parsed.clockActive || parsed.boundActive))
+                    (abs(parsed.rate - currentSpeedRate) > 0.01 && (parsed.clockActive || parsed.boundActive))
                 lastSpeedStatus = parsed
                 updateSpeedCallsRate(parsed)
                 if (stateChanged) {
                     if (parsed.clockActive || parsed.boundActive) {
-                        uiState.currentSpeedRate = parsed.rate
+                        currentSpeedRate = parsed.rate
                     }
                     renderSpeedUi()
                 } else {
-                    updateSpeedTelemetryText()
+                    menuBinding?.tvSpeedTelemetry?.text = computeSpeedTelemetryText()
                 }
             }
         }
@@ -1266,7 +1679,7 @@ class FloatingOverlayService : Service() {
                     lastSpeedStatus = parsed
                     updateSpeedCallsRate(parsed)
                     if (parsed.clockActive || parsed.boundActive) {
-                        uiState.currentSpeedRate = parsed.rate
+                        currentSpeedRate = parsed.rate
                     }
                     renderSpeedUi()
                 }
@@ -1307,7 +1720,7 @@ class FloatingOverlayService : Service() {
                 if (reply.ok && parsed != null) {
                     lastSpeedStatus = parsed
                     lastSpeedError = ""
-                    uiState.currentSpeedRate = parsed.rate
+                    currentSpeedRate = parsed.rate
                     renderSpeedUi()
                 } else {
                     val errText = out.removePrefix("SPEED_ERR").trim().ifEmpty { "Chưa kích hoạt Speed Engine" }
@@ -1327,9 +1740,15 @@ class FloatingOverlayService : Service() {
             selectMainTab(0)
             return
         }
-        uiState.speedInjectButtonsEnabled = false
-        uiState.speedTelemetryText =
-            "Đang tiêm nóng Speed Engine vào PID ${if (prefs.pid > 0) prefs.pid else "..."} (không restart)..."
+        isSpeedInjectBusy = true
+        menuBinding?.let { b ->
+            b.tvSpeedTelemetry.text =
+                "Đang tiêm nóng Speed Engine vào PID ${if (prefs.pid > 0) prefs.pid else "..."} (không restart)..."
+            b.btnSpeedEnableWrap.isEnabled = false
+            b.btnSpeedEnableWrap.alpha = 0.55f
+            b.btnSpeedDisableWrap.isEnabled = false
+            b.btnSpeedDisableWrap.alpha = 0.55f
+        }
         serviceScope.launch {
             try {
                 if (prefs.pid <= 0 || prefs.token.isBlank()) {
@@ -1337,7 +1756,6 @@ class FloatingOverlayService : Service() {
                 }
                 if (prefs.pid <= 0 || prefs.token.isBlank()) {
                     lastSpeedError = "Chưa kết nối được daemon cho tiến trình mục tiêu"
-                    renderSpeedUi()
                     return@launch
                 }
 
@@ -1366,16 +1784,14 @@ class FloatingOverlayService : Service() {
                 if (res.ok && parsed != null && parsed.clockActive) {
                     lastSpeedStatus = parsed
                     lastSpeedError = ""
-                    uiState.currentSpeedRate = parsed.rate
-                    renderSpeedUi()
+                    currentSpeedRate = parsed.rate
                 } else {
-                    val errMsg = res.output.trim().removePrefix("SPEED_ERR").trim()
+                    lastSpeedError = res.output.trim().removePrefix("SPEED_ERR").trim()
                         .ifEmpty { "Không thể tăng tốc" }
-                    lastSpeedError = errMsg
-                    renderSpeedUi()
                 }
             } finally {
-                uiState.speedInjectButtonsEnabled = true
+                isSpeedInjectBusy = false
+                renderSpeedUi()
             }
         }
     }
@@ -1385,8 +1801,14 @@ class FloatingOverlayService : Service() {
             logConsole("Chưa chọn tiến trình để tắt Hook")
             return
         }
-        uiState.speedInjectButtonsEnabled = false
-        uiState.speedTelemetryText = "Đang tắt Speed Engine an toàn trên PID ${prefs.pid}..."
+        isSpeedInjectBusy = true
+        menuBinding?.let { b ->
+            b.tvSpeedTelemetry.text = "Đang tắt Speed Engine an toàn trên PID ${prefs.pid}..."
+            b.btnSpeedEnableWrap.isEnabled = false
+            b.btnSpeedEnableWrap.alpha = 0.55f
+            b.btnSpeedDisableWrap.isEnabled = false
+            b.btnSpeedDisableWrap.alpha = 0.55f
+        }
         serviceScope.launch {
             try {
                 if (prefs.token.isBlank()) {
@@ -1396,17 +1818,19 @@ class FloatingOverlayService : Service() {
                 logConsole(res.output)
                 lastSpeedStatus = SpeedStatus()
                 lastSpeedError = ""
-                uiState.currentSpeedRate = 1.0
-                uiState.speedBindAddrInput = ""
-                renderSpeedUi()
+                currentSpeedRate = 1.0
+                savedSpeedBindAddrInput = ""
+                kbHelper?.setFieldTextProgrammatically(KbFieldId.SPEED_BIND_ADDR, "")
             } finally {
-                uiState.speedInjectButtonsEnabled = true
+                isSpeedInjectBusy = false
+                renderSpeedUi()
             }
         }
     }
 
     private fun performSpeedBindAddr() {
-        val addr = uiState.speedBindAddrInput.trim()
+        val addr = (menuBinding?.etSpeedBindAddr?.text?.toString() ?: savedSpeedBindAddrInput).trim()
+        savedSpeedBindAddrInput = addr
         if (addr.isEmpty()) {
             lastSpeedError = "Nhập địa chỉ hex TimeScale (vd 0x7a123400)"
             renderSpeedUi()
@@ -1424,14 +1848,15 @@ class FloatingOverlayService : Service() {
     }
 
     private fun performSpeedBindFromEditor() {
-        val first = uiState.editorEntries.firstOrNull()
+        val first = editorEntries.firstOrNull()
         if (first == null) {
             lastSpeedError = "Tab Editor đang trống — hãy tìm và thêm ô nhớ TimeScale vào Editor trước"
             renderSpeedUi()
             return
         }
         val typeArg = first.typeName.ifBlank { "f32" }
-        uiState.speedBindAddrInput = first.addrHex
+        savedSpeedBindAddrInput = first.addrHex
+        kbHelper?.setFieldTextProgrammatically(KbFieldId.SPEED_BIND_ADDR, first.addrHex)
         runDaemonCommand("speed_bind ${first.addrHex} $typeArg") { out ->
             if (out.startsWith("SPEED_BIND_OK")) {
                 lastSpeedError = ""
@@ -1443,35 +1868,293 @@ class FloatingOverlayService : Service() {
         }
     }
 
+    // --- Tab 4: Settings & Regions ---
+
+    private data class RegionUiTriple(
+        val mask: Int,
+        val key: String,
+        val row: LinearLayout,
+        val cb: CheckBox,
+        val tvSize: TextView
+    )
+
+    private fun regionTriples(b: OverlayMenuBinding): List<RegionUiTriple> = listOf(
+        RegionUiTriple(1 shl 0, "anon", b.rowRegAnon, b.cbRegAnon, b.tvRegSizeAnon),
+        RegionUiTriple(1 shl 1, "cpp_alloc", b.rowRegCppAlloc, b.cbRegCppAlloc, b.tvRegSizeCppAlloc),
+        RegionUiTriple(1 shl 2, "cpp_bss", b.rowRegCppBss, b.cbRegCppBss, b.tvRegSizeCppBss),
+        RegionUiTriple(1 shl 3, "cpp_data", b.rowRegCppData, b.cbRegCppData, b.tvRegSizeCppData),
+        RegionUiTriple(1 shl 4, "java_heap", b.rowRegJavaHeap, b.cbRegJavaHeap, b.tvRegSizeJavaHeap),
+        RegionUiTriple(1 shl 5, "stack", b.rowRegStack, b.cbRegStack, b.tvRegSizeStack),
+        RegionUiTriple(1 shl 6, "ashmem", b.rowRegAshmem, b.cbRegAshmem, b.tvRegSizeAshmem),
+        RegionUiTriple(1 shl 7, "native_libs", b.rowRegNativeLibs, b.cbRegNativeLibs, b.tvRegSizeNativeLibs),
+        RegionUiTriple(1 shl 8, "files", b.rowRegFiles, b.cbRegFiles, b.tvRegSizeFiles)
+    )
+
+    private fun bindRegionRows(b: OverlayMenuBinding) {
+        regionTriples(b).forEach { triple ->
+            triple.cb.setOnCheckedChangeListener { _, isChecked ->
+                if (suppressRegionListeners) return@setOnCheckedChangeListener
+                onToggleRegionMask(triple.mask, isChecked)
+            }
+            triple.row.setOnClickListener {
+                triple.cb.isChecked = !triple.cb.isChecked
+            }
+        }
+    }
+
+    private fun onToggleRegionMask(mask: Int, checked: Boolean) {
+        val cur = prefs.selectedRegionMask and 0x1FF
+        val next = if (checked) (cur or mask) else (cur and mask.inv())
+        if (next > 0) {
+            prefs.selectedRegionMask = next
+            syncRegionMaskToDaemon(next)
+        }
+        menuBinding?.let { renderRegionsUi(it) }
+    }
+
+    private fun syncRegionMaskToDaemon(mask: Int) {
+        lastSyncedRegionMask = null
+        if (prefs.pid > 0 && prefs.token.isNotBlank()) {
+            runDaemonCommand("set_regions $mask") {
+                lastSyncedRegionMask = mask
+                lastSyncedSessionKey = "${prefs.pid}:${prefs.token}"
+            }
+        }
+    }
+
+    private fun renderRegionsUi(b: OverlayMenuBinding) {
+        val mask = prefs.selectedRegionMask and 0x1FF
+        val selectedCount = ALL_MEMORY_REGIONS.count { (mask and it.mask) != 0 }
+        val selectedTotalBytes = ALL_MEMORY_REGIONS
+            .filter { (mask and it.mask) != 0 }
+            .sumOf { cachedRegionSizes[it.key] ?: 0L }
+        b.tvRegionsSummary.text = String.format(
+            Locale.US,
+            "✓ %d • %.2f MB",
+            selectedCount,
+            selectedTotalBytes / (1024.0 * 1024.0)
+        )
+
+        val cyan = ContextCompat.getColor(this, R.color.rd_accent_cyan)
+        val primary = ContextCompat.getColor(this, R.color.rd_text_primary)
+        suppressRegionListeners = true
+        regionTriples(b).forEach { t ->
+            val checked = (mask and t.mask) != 0
+            t.cb.isChecked = checked
+            t.cb.setTextColor(if (checked) cyan else primary)
+            t.row.setBackgroundResource(if (checked) R.drawable.bg_card_selected else R.drawable.bg_card_glass)
+            val szBytes = cachedRegionSizes[t.key] ?: 0L
+            t.tvSize.text = String.format(Locale.US, "%.2f MB ⌄", szBytes / (1024.0 * 1024.0))
+        }
+        suppressRegionListeners = false
+    }
+
+    private fun renderSettingsSubView(b: OverlayMenuBinding) {
+        val showEngine = showingScanEngineSettings
+        b.tvSettingsHeaderTitle.text = if (showEngine) "Scan Engine" else "Memory Regions"
+        b.tvRegionsSummary.visibility = if (showEngine) View.GONE else View.VISIBLE
+        b.btnRegionsAll.visibility = if (showEngine) View.GONE else View.VISIBLE
+        b.tvToggleSettingsLabel.text = if (showEngine) "Regions" else "Scan Engine"
+        b.layoutSettingsRegions.visibility = if (showEngine) View.GONE else View.VISIBLE
+        b.layoutSettingsEngine.visibility = if (showEngine) View.VISIBLE else View.GONE
+    }
+
+    private fun renderKeyboardModeRadioColors(b: OverlayMenuBinding) {
+        val cyan = ContextCompat.getColor(this, R.color.rd_accent_cyan)
+        val secondary = ContextCompat.getColor(this, R.color.rd_text_secondary)
+        val useBuiltIn = prefs.useBuiltInKeyboard
+        b.rbKeyboardBuiltIn.setTextColor(if (useBuiltIn) cyan else secondary)
+        b.rbKeyboardSystem.setTextColor(if (!useBuiltIn) cyan else secondary)
+    }
+
+    private fun renderSettingsTab(b: OverlayMenuBinding) {
+        renderSettingsSubView(b)
+        renderRegionsUi(b)
+
+        suppressSettingsListeners = true
+        b.cbOverlayAntiDetect.isChecked = prefs.antiDetectMenu
+        b.cbOverlayLiveRefresh.isChecked = prefs.liveAutoRefresh
+        val bubbleDp = prefs.bubbleSizeDp.coerceIn(44, 112)
+        b.tvOverlayBubbleSize.text = "Kích thước nút nổi: $bubbleDp dp"
+        b.seekOverlayBubbleSize.progress = bubbleDp - 44
+        if (prefs.useBuiltInKeyboard) {
+            b.rbKeyboardBuiltIn.isChecked = true
+        } else {
+            b.rbKeyboardSystem.isChecked = true
+        }
+        renderKeyboardModeRadioColors(b)
+        suppressSettingsListeners = false
+    }
+
+    private fun readEngineInputsIntoPrefs(b: OverlayMenuBinding) {
+        val pkg = b.etOverlayPackage.text?.toString()?.trim().orEmpty()
+        val pid = b.etOverlayPid.text?.toString()?.trim()?.toIntOrNull() ?: 0
+        savedOverlayPackage = pkg
+        savedOverlayPid = if (pid > 0) pid.toString() else ""
+        prefs.packageName = pkg
+        prefs.pid = pid
+    }
+
+    // --- Action Sheets ---
+
     private fun openAddressActionSheet(entry: MemEntry) {
         selectedAddressForSheet = entry.addrHex
         selectedTypeForSheet = entry.typeName.ifBlank { prefs.selectedType }
-        uiState.sheetTitle = entry.addrHex
-        uiState.sheetSub = "Value: ${entry.valueStr} ($selectedTypeForSheet)"
-        uiState.sheetNewValue = entry.valueStr
-        uiState.sheetWriteButtonText = "Ghi $selectedTypeForSheet 1 lần (Write)"
-        uiState.activeSheet = ActiveSheet.EDIT_SINGLE
+        activeSheet = ActiveSheet.EDIT_SINGLE
+        menuBinding?.let { b ->
+            b.tvSheetTitle.text = entry.addrHex
+            b.tvSheetSub.text = "Value: ${entry.valueStr} ($selectedTypeForSheet)"
+            b.tvSheetSub.visibility = View.VISIBLE
+            kbHelper?.setFieldTextProgrammatically(KbFieldId.SHEET_NEW_VALUE, entry.valueStr)
+            b.btnSheetWriteRoot.text = "Ghi $selectedTypeForSheet 1 lần (Write)"
+            renderActionSheet(b)
+        }
     }
 
     private fun openBatchEditSheet(fromEditor: Boolean = false) {
         batchEditFromEditor = fromEditor
-        val editorCount = uiState.editorEntries.size
-        uiState.sheetTitle = "Edit All Values"
-        uiState.sheetSub = if (fromEditor && editorCount > 0) {
-            "Sửa $editorCount mục trong tab Editor"
-        } else {
-            "Sửa tối đa 150 kết quả tìm được"
+        val editorCount = editorEntries.size
+        activeSheet = ActiveSheet.BATCH_EDIT
+        menuBinding?.let { b ->
+            b.tvSheetTitle.text = "Edit All Values"
+            b.tvSheetSub.text = if (fromEditor && editorCount > 0) {
+                "Sửa $editorCount mục trong tab Editor"
+            } else {
+                "Sửa tối đa 150 kết quả tìm được"
+            }
+            b.tvSheetSub.visibility = View.VISIBLE
+            renderActionSheet(b)
         }
-        uiState.activeSheet = ActiveSheet.BATCH_EDIT
+    }
+
+    private fun openDataTypesSheet() {
+        val savedSet = getSelectedDataTypesList().map { normalizeTypeForSheetCheckbox(it) }.toMutableSet()
+        draftDataTypes = savedSet
+        activeSheet = ActiveSheet.DATA_TYPES
+        menuBinding?.let { b ->
+            b.tvSheetTitle.text = "Select Data Types"
+            b.tvSheetSub.text = "Chọn kiểu dữ liệu tìm kiếm"
+            b.tvSheetSub.visibility = View.VISIBLE
+            renderDataTypeCheckboxes(b)
+            renderActionSheet(b)
+        }
+    }
+
+    private fun dismissSheet() {
+        kbHelper?.hide()
+        restoreMenuNoFocus()
+        activeSheet = ActiveSheet.NONE
+        menuBinding?.let { renderActionSheet(it) }
+    }
+
+    private fun renderActionSheet(b: OverlayMenuBinding) {
+        when (activeSheet) {
+            ActiveSheet.NONE -> {
+                b.actionSheetOverlay.visibility = View.GONE
+            }
+            ActiveSheet.EDIT_SINGLE -> {
+                b.actionSheetOverlay.visibility = View.VISIBLE
+                b.sheetEditSection.visibility = View.VISIBLE
+                b.sheetBatchEditSection.visibility = View.GONE
+                b.sheetDataTypesSection.visibility = View.GONE
+                b.btnSheetClose.visibility = View.VISIBLE
+            }
+            ActiveSheet.BATCH_EDIT -> {
+                b.actionSheetOverlay.visibility = View.VISIBLE
+                b.sheetEditSection.visibility = View.GONE
+                b.sheetBatchEditSection.visibility = View.VISIBLE
+                b.sheetDataTypesSection.visibility = View.GONE
+                b.btnSheetClose.visibility = View.VISIBLE
+            }
+            ActiveSheet.DATA_TYPES -> {
+                b.actionSheetOverlay.visibility = View.VISIBLE
+                b.sheetEditSection.visibility = View.GONE
+                b.sheetBatchEditSection.visibility = View.GONE
+                b.sheetDataTypesSection.visibility = View.VISIBLE
+                b.btnSheetClose.visibility = View.GONE
+                renderDataTypeCheckboxes(b)
+            }
+        }
+    }
+
+    private fun dataTypeCheckboxes(b: OverlayMenuBinding): List<Pair<String, CheckBox>> = listOf(
+        "BYTE" to b.cbTypeByte,
+        "SHORT" to b.cbTypeShort,
+        "FLOAT16" to b.cbTypeFloat16,
+        "INT" to b.cbTypeInt,
+        "LONG" to b.cbTypeLong,
+        "FLOAT" to b.cbTypeFloat,
+        "DOUBLE" to b.cbTypeDouble,
+        "BIGDOUBLE" to b.cbTypeBigDouble,
+        "OBSCURED_INT" to b.cbTypeObscuredInt,
+        "OBSCURED_FLOAT" to b.cbTypeObscuredFloat
+    )
+
+    private fun bindDataTypeSheet(b: OverlayMenuBinding) {
+        val cyanTint = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.rd_accent_cyan))
+        dataTypeCheckboxes(b).forEach { (key, cb) ->
+            cb.buttonTintList = cyanTint
+            cb.setOnCheckedChangeListener { _, isChecked ->
+                if (suppressDataTypeListeners) return@setOnCheckedChangeListener
+                if (isChecked) draftDataTypes.add(key) else draftDataTypes.remove(key)
+                renderDataTypeCheckboxes(b)
+            }
+        }
+
+        b.btnTypePresetAll.setOnClickListener {
+            draftDataTypes = ALL_DATA_TYPES.map { it.key }.toMutableSet()
+            renderDataTypeCheckboxes(b)
+        }
+        b.btnTypePresetInts.setOnClickListener {
+            draftDataTypes = mutableSetOf("BYTE", "SHORT", "INT", "LONG", "OBSCURED_INT")
+            renderDataTypeCheckboxes(b)
+        }
+        b.btnTypePresetFloats.setOnClickListener {
+            draftDataTypes = mutableSetOf("FLOAT16", "FLOAT", "DOUBLE", "BIGDOUBLE", "OBSCURED_FLOAT")
+            renderDataTypeCheckboxes(b)
+        }
+        b.btnTypePresetSpec.setOnClickListener {
+            draftDataTypes = mutableSetOf("OBSCURED_INT", "OBSCURED_FLOAT")
+            renderDataTypeCheckboxes(b)
+        }
+        b.btnTypePresetReset.setOnClickListener {
+            draftDataTypes = mutableSetOf("INT")
+            renderDataTypeCheckboxes(b)
+        }
+        b.btnTypesCancel.setOnClickListener { dismissSheet() }
+        b.btnTypesOk.setOnClickListener {
+            val chosen = draftDataTypes.toList()
+            if (chosen.isEmpty()) {
+                b.tvTypesSelectedCount.text = "Chọn ít nhất 1 kiểu!"
+                return@setOnClickListener
+            }
+            prefs.selectedTypesCsv = chosen.joinToString(",")
+            prefs.selectedType = chosen.first()
+            updateRegionAndTypeUi()
+            dismissSheet()
+        }
+    }
+
+    private fun renderDataTypeCheckboxes(b: OverlayMenuBinding) {
+        val cyan = ContextCompat.getColor(this, R.color.rd_accent_cyan)
+        val primary = ContextCompat.getColor(this, R.color.rd_text_primary)
+        suppressDataTypeListeners = true
+        dataTypeCheckboxes(b).forEach { (key, cb) ->
+            val checked = key in draftDataTypes
+            cb.isChecked = checked
+            cb.setBackgroundResource(if (checked) R.drawable.bg_input_active else R.drawable.bg_input)
+            cb.setTextColor(if (checked) cyan else primary)
+        }
+        suppressDataTypeListeners = false
+        b.tvTypesSelectedCount.text = "${draftDataTypes.size} / 10 selected"
     }
 
     private fun performSheetFreeze() {
         val addr = selectedAddressForSheet ?: return
-        val newVal = uiState.sheetNewValue.trim()
+        val newVal = menuBinding?.etSheetNewValue?.text?.toString()?.trim().orEmpty()
         if (newVal.isEmpty()) return
         val targetType = selectedTypeForSheet.ifBlank { prefs.selectedType }
-        hideBuiltInKeyboard()
-        uiState.activeSheet = ActiveSheet.NONE
+        dismissSheet()
         runDaemonCommand("freeze_add $addr $targetType $newVal") {
             runDaemonCommand("freeze_start") {
                 refreshResults()
@@ -1483,8 +2166,7 @@ class FloatingOverlayService : Service() {
     private fun performSheetWatch() {
         val addr = selectedAddressForSheet ?: return
         val targetType = selectedTypeForSheet.ifBlank { prefs.selectedType }
-        hideBuiltInKeyboard()
-        uiState.activeSheet = ActiveSheet.NONE
+        dismissSheet()
         runDaemonCommand("watch $targetType $addr") {
             startWatchPolling()
         }
@@ -1492,11 +2174,10 @@ class FloatingOverlayService : Service() {
 
     private fun performSheetWrite() {
         val addr = selectedAddressForSheet ?: return
-        val newVal = uiState.sheetNewValue.trim()
+        val newVal = menuBinding?.etSheetNewValue?.text?.toString()?.trim().orEmpty()
         if (newVal.isEmpty()) return
         val targetType = selectedTypeForSheet.ifBlank { prefs.selectedType }
-        hideBuiltInKeyboard()
-        uiState.activeSheet = ActiveSheet.NONE
+        dismissSheet()
         runDaemonCommand("write $addr $targetType $newVal") {
             refreshResults()
         }
@@ -1506,19 +2187,17 @@ class FloatingOverlayService : Service() {
         val addr = selectedAddressForSheet ?: return
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText("ram_addr", addr))
-        hideBuiltInKeyboard()
-        uiState.activeSheet = ActiveSheet.NONE
+        dismissSheet()
     }
 
     private fun performApplyBatchEdit() {
-        val newVal = uiState.batchEditValue.trim()
+        val newVal = menuBinding?.etBatchEditVal?.text?.toString()?.trim().orEmpty()
         if (newVal.isEmpty()) {
-            uiState.sheetSub = "Nhập giá trị mới"
+            menuBinding?.tvSheetSub?.text = "Nhập giá trị mới"
             return
         }
-        hideBuiltInKeyboard()
-        uiState.activeSheet = ActiveSheet.NONE
-        val editorItems = uiState.editorEntries
+        dismissSheet()
+        val editorItems = editorEntries
         if (batchEditFromEditor && editorItems.isNotEmpty()) {
             runDaemonCommand("freeze_edit_all $newVal") { out ->
                 if (out.startsWith("Lenh khong hop le")) {
@@ -1551,6 +2230,8 @@ class FloatingOverlayService : Service() {
             }
         }
     }
+
+    // --- Types & Daemon Operations ---
 
     private fun normalizeTypeForScan(raw: String): String {
         val trimmed = raw.trim()
@@ -1597,20 +2278,12 @@ class FloatingOverlayService : Service() {
 
     private fun updateRegionAndTypeUi() {
         val types = getSelectedDataTypesList()
-        uiState.selectedTypeLabel = when {
+        val label = when {
             types.size == 1 -> "Type: ${types[0]}"
             types.size == 2 -> "Type: ${types[0]}, ${types[1]}"
             else -> "Type: ${types.size}/10"
         }
-    }
-
-    private fun openDataTypesSheet() {
-        val savedSet = getSelectedDataTypesList().map { normalizeTypeForSheetCheckbox(it) }.toSet()
-        uiState.sheetTitle = "Select Data Types"
-        uiState.sheetSub = "Chọn kiểu dữ liệu tìm kiếm"
-        uiState.draftDataTypes = savedSet
-        uiState.dataTypesSummaryText = "${savedSet.size} / 10 selected"
-        uiState.activeSheet = ActiveSheet.DATA_TYPES
+        menuBinding?.tvSelectedTypeLabel?.text = label
     }
 
     private fun autoResolveAndStart() {
@@ -1626,60 +2299,40 @@ class FloatingOverlayService : Service() {
             )
             if (res.pid > 0 && res.ok) {
                 prefs.pid = res.pid
-                uiState.overlayPidInput = res.pid.toString()
+                savedOverlayPid = res.pid.toString()
+                kbHelper?.setFieldTextProgrammatically(KbFieldId.OVERLAY_PID, savedOverlayPid)
             } else {
                 prefs.pid = 0
                 prefs.token = ""
-                uiState.overlayPidInput = ""
-                uiState.overlayTokenInput = ""
+                savedOverlayPid = ""
+                savedOverlayToken = ""
+                kbHelper?.setFieldTextProgrammatically(KbFieldId.OVERLAY_PID, "")
+                kbHelper?.setFieldTextProgrammatically(KbFieldId.OVERLAY_TOKEN, "")
             }
             if (res.token.isNotBlank() && res.ok) {
                 prefs.token = res.token
-                uiState.overlayTokenInput = res.token
+                savedOverlayToken = res.token
+                kbHelper?.setFieldTextProgrammatically(KbFieldId.OVERLAY_TOKEN, savedOverlayToken)
             } else {
                 prefs.token = ""
-                uiState.overlayTokenInput = ""
+                savedOverlayToken = ""
+                kbHelper?.setFieldTextProgrammatically(KbFieldId.OVERLAY_TOKEN, "")
             }
             syncHeaderAndFields(res.ok)
             if (res.ok) {
                 when {
-                    uiState.currentTabIndex == 1 -> refreshResults()
-                    uiState.currentTabIndex == 2 -> refreshFreezeList()
-                    uiState.currentTabIndex == 3 -> refreshSpeedStatus()
-                    uiState.currentTabIndex == 4 && !uiState.showingScanEngineSettings -> refreshRegionSizesFromDaemon()
+                    currentTabIndex == 1 -> refreshResults()
+                    currentTabIndex == 2 -> refreshFreezeList()
+                    currentTabIndex == 3 -> refreshSpeedStatus()
+                    currentTabIndex == 4 && !showingScanEngineSettings -> refreshRegionSizesFromDaemon()
                 }
             } else {
                 prefs.pid = 0
                 prefs.token = ""
-                uiState.overlayPidInput = ""
-                uiState.overlayTokenInput = ""
-            }
-        }
-    }
-
-    private fun sameRowIdentity(oldList: List<MemEntry>, newList: List<MemEntry>): Boolean {
-        if (oldList.size != newList.size) return false
-        for (i in oldList.indices) {
-            if (oldList[i].addrHex != newList[i].addrHex ||
-                oldList[i].typeName != newList[i].typeName
-            ) {
-                return false
-            }
-        }
-        return true
-    }
-
-    private fun computeChangedPositions(
-        prevItems: List<MemEntry>,
-        newItems: List<MemEntry>,
-        highlightChanges: Boolean
-    ): Set<Int> {
-        if (!highlightChanges || !sameRowIdentity(prevItems, newItems)) return emptySet()
-        return buildSet {
-            for (i in newItems.indices) {
-                if (prevItems[i].valueStr != newItems[i].valueStr) {
-                    add(i)
-                }
+                savedOverlayPid = ""
+                savedOverlayToken = ""
+                kbHelper?.setFieldTextProgrammatically(KbFieldId.OVERLAY_PID, "")
+                kbHelper?.setFieldTextProgrammatically(KbFieldId.OVERLAY_TOKEN, "")
             }
         }
     }
@@ -1688,22 +2341,20 @@ class FloatingOverlayService : Service() {
         if (output.startsWith("Dang o dang snapshot")) {
             val mbMatch = Regex("([0-9.]+)\\s+MB").find(output)
             val mbText = mbMatch?.groupValues?.get(1)?.let { "$it MB" } ?: "OK"
-            uiState.scanResults = emptyList()
-            uiState.changedResultPositions = emptySet()
-            uiState.resultsCountText = "Snapshot $mbText"
-            uiState.memoryEmptyText =
+            scanResults = emptyList()
+            resultsCountText = "Snapshot $mbText"
+            memoryEmptyText =
                 "Đã chụp snapshot $mbText.\nVào game làm giá trị thay đổi (hoặc giữ nguyên),\nrồi chọn toán tử (!=, ==, >, <, =) và bấm Next Scan."
+            menuBinding?.let { renderMemoryResults(it) }
             return
         }
         val (items, summary) = RamDaemonClient.parseAddressValueLines(output)
-        val changed = computeChangedPositions(uiState.scanResults, items, highlightChanges)
-        uiState.scanResults = items
-        uiState.changedResultPositions = changed
+        scanResults = items
         if (items.isEmpty()) {
-            uiState.memoryEmptyText = "No matches found.\nEnter target value and tap Search."
+            memoryEmptyText = "No matches found.\nEnter target value and tap Search."
         }
         val totalMatch = Regex("-- tong\\s+(\\d+)").find(output)?.groupValues?.get(1)?.toLongOrNull()
-        uiState.resultsCountText = when {
+        resultsCountText = when {
             totalMatch != null && totalMatch > items.size ->
                 "${items.size} / $totalMatch matches"
             summary.isNotEmpty() ->
@@ -1711,6 +2362,7 @@ class FloatingOverlayService : Service() {
             else ->
                 "${items.size} matches"
         }
+        menuBinding?.let { renderMemoryResults(it, highlightChanges) }
     }
 
     private fun refreshResults() {
@@ -1726,17 +2378,16 @@ class FloatingOverlayService : Service() {
         if (pid <= 0 || token.isBlank()) return
         val reply = RamDaemonClient.sendSocketCommand(pid, token, "results")
         if (!reply.ok) return
-        if (!isMenuVisible || uiState.currentTabIndex != 1 || isScanBusy || isResultsScrolling) return
+        if (!isMenuVisible || currentTabIndex != 1 || isScanBusy || isResultsScrolling) return
         if (watchJob?.isActive == true) return
         applyResultsOutput(reply.output, highlightChanges = true)
     }
 
     private fun applyFreezeListOutput(output: String, highlightChanges: Boolean) {
         val (items, _) = RamDaemonClient.parseAddressValueLines(output)
-        val changed = computeChangedPositions(uiState.editorEntries, items, highlightChanges)
-        uiState.editorEntries = items
-        uiState.changedEditorPositions = changed
-        uiState.editorCountText = "${items.size} saved"
+        editorEntries = items
+        editorCountText = "${items.size} saved"
+        menuBinding?.let { renderEditorTab(it, highlightChanges) }
     }
 
     private fun refreshFreezeList() {
@@ -1752,7 +2403,7 @@ class FloatingOverlayService : Service() {
         if (pid <= 0 || token.isBlank()) return
         val reply = RamDaemonClient.sendSocketCommand(pid, token, "freeze_list")
         if (!reply.ok) return
-        if (!isMenuVisible || uiState.currentTabIndex != 2 || isScanBusy || isEditorScrolling) return
+        if (!isMenuVisible || currentTabIndex != 2 || isScanBusy || isEditorScrolling) return
         applyFreezeListOutput(reply.output, highlightChanges = true)
     }
 
@@ -1767,11 +2418,13 @@ class FloatingOverlayService : Service() {
         )
         if (res.pid > 0) {
             prefs.pid = res.pid
-            uiState.overlayPidInput = res.pid.toString()
+            savedOverlayPid = res.pid.toString()
+            kbHelper?.setFieldTextProgrammatically(KbFieldId.OVERLAY_PID, savedOverlayPid)
         }
         if (res.token.isNotBlank()) {
             prefs.token = res.token
-            uiState.overlayTokenInput = res.token
+            savedOverlayToken = res.token
+            kbHelper?.setFieldTextProgrammatically(KbFieldId.OVERLAY_TOKEN, savedOverlayToken)
         }
         syncHeaderAndFields(res.ok)
         return res.ok
@@ -1788,7 +2441,8 @@ class FloatingOverlayService : Service() {
         }
         if (isScanBusy) return
         isScanBusy = true
-        uiState.resultsCountText = "Đang quét..."
+        resultsCountText = "Đang quét..."
+        menuBinding?.tvResultsCount?.text = resultsCountText
         serviceScope.launch {
             try {
                 val sessionKey = "${prefs.pid}:${prefs.token}"
@@ -1836,7 +2490,8 @@ class FloatingOverlayService : Service() {
                 if (!scanFailed) {
                     onSuccess?.invoke(reply.output)
                 } else {
-                    uiState.resultsCountText = "Scan lỗi"
+                    resultsCountText = "Scan lỗi"
+                    menuBinding?.tvResultsCount?.text = resultsCountText
                 }
             } finally {
                 isScanBusy = false
@@ -1918,50 +2573,41 @@ class FloatingOverlayService : Service() {
                 resolvingAttachedPkg = null
             }
             if (prefs.pid > 0 && prefs.packageName == pkg) {
-                uiState.attachedTitle = pair.first
-                uiState.attachedIcon = pair.second
+                menuBinding?.let { renderProcessesTab(it) }
             }
         }
     }
 
     private fun syncHeaderAndFields(connected: Boolean? = null) {
         if (connected != null) {
-            uiState.isConnected = connected
+            isConnected = connected
         }
-        uiState.headerPidText = if (prefs.pid > 0) "PID: ${prefs.pid}" else "PID: ----"
-        if (prefs.pid > 0 && prefs.packageName.isNotBlank()) {
-            val pkg = prefs.packageName
-            if (cachedAttachedPkg == pkg) {
-                uiState.attachedTitle = cachedAttachedLabel
-                uiState.attachedIcon = cachedAttachedIcon
-            } else {
-                val quickName = pkg.trim().substringBefore(':').substringBefore(' ').substringAfterLast('.')
-                uiState.attachedTitle = quickName.ifEmpty { pkg }
-                uiState.attachedIcon = null
-                resolveAttachedAppLabelAndIconAsync(pkg)
-            }
-        } else {
-            uiState.attachedTitle = if (prefs.pid > 0) "Attached Target" else "No Target Attached"
-            uiState.attachedIcon = null
+        if (prefs.pid > 0 && prefs.packageName.isNotBlank() && cachedAttachedPkg != prefs.packageName) {
+            resolveAttachedAppLabelAndIconAsync(prefs.packageName)
         }
-        uiState.attachedPidBadge = if (prefs.pid > 0) "PID ${prefs.pid}" else "NONE"
 
-        if (uiState.overlayPackageInput.isBlank() && prefs.packageName.isNotBlank()) {
-            uiState.overlayPackageInput = prefs.packageName
+        if (savedOverlayPackage.isBlank() && prefs.packageName.isNotBlank()) {
+            savedOverlayPackage = prefs.packageName
+            kbHelper?.setFieldTextProgrammatically(KbFieldId.OVERLAY_PACKAGE, savedOverlayPackage)
         }
-        if (uiState.overlayPidInput.isBlank() && prefs.pid > 0) {
-            uiState.overlayPidInput = prefs.pid.toString()
+        if (savedOverlayPid.isBlank() && prefs.pid > 0) {
+            savedOverlayPid = prefs.pid.toString()
+            kbHelper?.setFieldTextProgrammatically(KbFieldId.OVERLAY_PID, savedOverlayPid)
         }
-        if (uiState.overlayTokenInput.isBlank() && prefs.token.isNotBlank()) {
-            uiState.overlayTokenInput = prefs.token
+        if (savedOverlayToken.isBlank() && prefs.token.isNotBlank()) {
+            savedOverlayToken = prefs.token
+            kbHelper?.setFieldTextProgrammatically(KbFieldId.OVERLAY_TOKEN, savedOverlayToken)
         }
-        uiState.antiDetectMenu = prefs.antiDetectMenu
-        uiState.liveAutoRefresh = prefs.liveAutoRefresh
-        uiState.useBuiltInKeyboard = prefs.useBuiltInKeyboard
-        uiState.bubbleSizeDp = prefs.bubbleSizeDp
-        uiState.selectedRegionMask = prefs.selectedRegionMask and 0x1FF
+
         updateRegionAndTypeUi()
-        renderSpeedUi()
+        renderBubbleUi()
+        menuBinding?.let { b ->
+            renderHeader(b)
+            renderProcessesTab(b)
+            renderLiveBadges(b)
+            renderSpeedTab(b)
+            renderSettingsTab(b)
+        }
     }
 
     private fun applyAccessibilityStealth(root: View, enabled: Boolean) {
@@ -2010,18 +2656,18 @@ class FloatingOverlayService : Service() {
 
     private fun applyStealthProtection() {
         val enabled = prefs.antiDetectMenu
-        if (::bubbleComposeView.isInitialized) {
-            applyAccessibilityStealth(bubbleComposeView, enabled)
+        if (::bubbleBinding.isInitialized) {
+            applyAccessibilityStealth(bubbleBinding.root, enabled)
             applyStealthToBubbleParams(isMenuVisible)
             updateBubbleWindowLayout()
         }
-        val mv = menuComposeView
-        if (mv != null && ::menuParams.isInitialized) {
-            applyAccessibilityStealth(mv, enabled)
+        val mb = menuBinding
+        if (mb != null && ::menuParams.isInitialized) {
+            applyAccessibilityStealth(mb.root, enabled)
             applyStealthToMenuParams(allowKeyboardFocus = false)
-            if (mv.isAttachedToWindow) {
+            if (mb.root.isAttachedToWindow) {
                 try {
-                    windowManager.updateViewLayout(mv, menuParams)
+                    windowManager.updateViewLayout(mb.root, menuParams)
                 } catch (_: Exception) {
                 }
             }
@@ -2030,12 +2676,12 @@ class FloatingOverlayService : Service() {
 
     private fun enableMenuKeyboardFocus() {
         if (prefs.useBuiltInKeyboard || !::menuParams.isInitialized) return
-        val mv = menuComposeView ?: return
+        val mb = menuBinding ?: return
         if (!isMenuKeyboardFocused) {
             applyStealthToMenuParams(allowKeyboardFocus = true)
-            if (mv.isAttachedToWindow) {
+            if (mb.root.isAttachedToWindow) {
                 try {
-                    windowManager.updateViewLayout(mv, menuParams)
+                    windowManager.updateViewLayout(mb.root, menuParams)
                 } catch (_: Exception) {
                 }
             }
@@ -2043,9 +2689,9 @@ class FloatingOverlayService : Service() {
     }
 
     private fun restoreMenuNoFocus() {
-        val mv = menuComposeView ?: return
+        val mb = menuBinding ?: return
         if (!::menuParams.isInitialized) return
-        val focused = mv.findFocus()
+        val focused = mb.root.findFocus()
         if (focused != null) {
             val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
             imm?.hideSoftInputFromWindow(focused.windowToken, 0)
@@ -2053,93 +2699,11 @@ class FloatingOverlayService : Service() {
         }
         if (isMenuKeyboardFocused || (prefs.useBuiltInKeyboard && (menuParams.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) == 0)) {
             applyStealthToMenuParams(allowKeyboardFocus = false)
-            if (mv.isAttachedToWindow) {
+            if (mb.root.isAttachedToWindow) {
                 try {
-                    windowManager.updateViewLayout(mv, menuParams)
+                    windowManager.updateViewLayout(mb.root, menuParams)
                 } catch (_: Exception) {
                 }
-            }
-        }
-    }
-
-    private fun preferredKbModeForField(field: KbFieldId): KbMode {
-        return when (field) {
-            KbFieldId.OVERLAY_TOKEN, KbFieldId.SPEED_BIND_ADDR -> KbMode.HEX
-            KbFieldId.PROCESS_SEARCH, KbFieldId.OVERLAY_PACKAGE, KbFieldId.CUSTOM_REGION_FILTER -> KbMode.ABC
-            else -> KbMode.NUM
-        }
-    }
-
-    private fun openBuiltInKeyboard(field: KbFieldId) {
-        restoreMenuNoFocus()
-        val switchingTarget = uiState.activeKbField != field
-        uiState.activeKbField = field
-        if (switchingTarget || !uiState.kbVisible) {
-            uiState.activeKbMode = preferredKbModeForField(field)
-            uiState.kbShiftEnabled = false
-        }
-        val text = uiState.getFieldText(field)
-        if (switchingTarget || uiState.kbCursor < 0 || uiState.kbCursor > text.length) {
-            uiState.kbCursor = text.length
-        }
-        uiState.kbVisible = true
-    }
-
-    private fun hideBuiltInKeyboard() {
-        uiState.kbVisible = false
-        uiState.activeKbField = null
-    }
-
-    private fun moveKbCursor(delta: Int) {
-        val field = uiState.activeKbField ?: return
-        val len = uiState.getFieldText(field).length
-        val current = uiState.kbCursor.coerceIn(0, len)
-        uiState.kbCursor = (current + delta).coerceIn(0, len)
-    }
-
-    private fun handleKbAction(action: String) {
-        val field = uiState.activeKbField ?: return
-        val cur = uiState.getFieldText(field)
-        val cursor = uiState.kbCursor.coerceIn(0, cur.length)
-
-        when (action) {
-            "SHIFT" -> {
-                uiState.kbShiftEnabled = !uiState.kbShiftEnabled
-                return
-            }
-            "CLR" -> {
-                uiState.setFieldText(field, "")
-                uiState.kbCursor = 0
-            }
-            "BACKSPACE" -> {
-                if (cursor > 0) {
-                    val next = cur.removeRange(cursor - 1, cursor)
-                    uiState.setFieldText(field, next)
-                    uiState.kbCursor = cursor - 1
-                }
-            }
-            "SIGN" -> {
-                if (cur.startsWith("-")) {
-                    uiState.setFieldText(field, cur.substring(1))
-                    uiState.kbCursor = (cursor - 1).coerceAtLeast(0)
-                } else {
-                    uiState.setFieldText(field, "-$cur")
-                    uiState.kbCursor = (cursor + 1).coerceAtMost(cur.length + 1)
-                }
-            }
-            "ENTER", "OK" -> {
-                hideBuiltInKeyboard()
-                return
-            }
-            "SPACE" -> {
-                val next = cur.substring(0, cursor) + " " + cur.substring(cursor)
-                uiState.setFieldText(field, next)
-                uiState.kbCursor = cursor + 1
-            }
-            else -> {
-                val next = cur.substring(0, cursor) + action + cur.substring(cursor)
-                uiState.setFieldText(field, next)
-                uiState.kbCursor = cursor + action.length
             }
         }
     }
