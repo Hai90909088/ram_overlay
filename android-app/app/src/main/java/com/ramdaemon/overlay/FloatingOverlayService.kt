@@ -177,6 +177,11 @@ class FloatingOverlayService : Service() {
             RamDaemonClient.getWorkDir(this)
             setupBubble()
             isRunning = true
+            mainHandler.post {
+                if (isRunning && menuBinding == null) {
+                    runCatching { ensureMenuWindowPrepared(initiallyHidden = true) }
+                }
+            }
         } catch (t: Throwable) {
             isRunning = false
             val msg = "${t.javaClass.simpleName}: ${t.message ?: "Không thể bật nút nổi"}"
@@ -242,7 +247,7 @@ class FloatingOverlayService : Service() {
                         prefs.bubbleX = bubbleParams.x
                         prefs.bubbleY = bubbleParams.y
                     } else {
-                        mainHandler.post { showMenu() }
+                        showMenu()
                     }
                     true
                 }
@@ -254,10 +259,8 @@ class FloatingOverlayService : Service() {
         bubbleBinding.btnMiniSpeedUp.setOnClickListener { stepSpeedPreset(+1) }
         bubbleBinding.btnMiniSpeedReset.setOnClickListener { applySpeedRate(1.0) }
         bubbleBinding.tvMiniSpeedValue.setOnClickListener {
-            mainHandler.post {
-                showMenu()
-                selectMainTab(3)
-            }
+            showMenu()
+            selectMainTab(3)
         }
 
         bubbleBinding.btnMiniHoldTurbo.setOnTouchListener { v, event ->
@@ -410,7 +413,7 @@ class FloatingOverlayService : Service() {
         b.menuHeader.setOnClickListener { restoreMenuNoFocus() }
         b.pillPidStatus.setOnClickListener { selectMainTab(0) }
         b.pillHeaderSpeed.setOnClickListener { selectMainTab(3) }
-        b.btnMinimize.setOnClickListener { mainHandler.post { hideMenu() } }
+        b.btnMinimize.setOnClickListener { hideMenu() }
 
         b.btnTabProcesses.setOnClickListener { selectMainTab(0) }
         b.btnTabMemory.setOnClickListener { selectMainTab(1) }
@@ -758,7 +761,7 @@ class FloatingOverlayService : Service() {
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         }
 
-        applyStealthToMenuParams(allowKeyboardFocus = false)
+        applyStealthToMenuParams(allowKeyboardFocus = false, menuHidden = true)
         applyAccessibilityStealth(b.root, prefs.antiDetectMenu)
 
         // Initial render of all sections
@@ -774,6 +777,26 @@ class FloatingOverlayService : Service() {
         renderSettingsTab(b)
         renderActionSheet(b)
 
+        return b
+    }
+
+    private fun ensureMenuWindowPrepared(initiallyHidden: Boolean): OverlayMenuBinding {
+        val existing = menuBinding
+        if (existing != null) {
+            if (!existing.root.isAttachedToWindow) {
+                applyStealthToMenuParams(allowKeyboardFocus = false, menuHidden = initiallyHidden)
+                applyAccessibilityStealth(existing.root, prefs.antiDetectMenu)
+                existing.root.visibility = if (initiallyHidden) View.GONE else View.VISIBLE
+                windowManager.addView(existing.root, menuParams)
+            }
+            return existing
+        }
+        val b = createFreshMenuView()
+        menuBinding = b
+        b.root.visibility = if (initiallyHidden) View.GONE else View.VISIBLE
+        applyStealthToMenuParams(allowKeyboardFocus = false, menuHidden = initiallyHidden)
+        applyAccessibilityStealth(b.root, prefs.antiDetectMenu)
+        windowManager.addView(b.root, menuParams)
         return b
     }
 
@@ -808,19 +831,20 @@ class FloatingOverlayService : Service() {
     private fun showMenu() {
         if (isMenuVisible) return
         try {
-            destroyMenuView()
-            val b = createFreshMenuView()
-            menuBinding = b
-            syncHeaderAndFields()
+            val wasPrepared = menuBinding?.root?.isAttachedToWindow == true
+            val b = ensureMenuWindowPrepared(initiallyHidden = false)
+            isMenuVisible = true
+            if (wasPrepared) {
+                applyStealthToMenuParams(allowKeyboardFocus = false, menuHidden = false)
+                b.root.visibility = View.VISIBLE
+                windowManager.updateViewLayout(b.root, menuParams)
+            }
 
             applyStealthToBubbleParams(menuIsOpen = true)
             bubbleBinding.root.visibility = View.GONE
             updateBubbleWindowLayout()
 
-            applyStealthToMenuParams(allowKeyboardFocus = false)
-            applyAccessibilityStealth(b.root, prefs.antiDetectMenu)
-            windowManager.addView(b.root, menuParams)
-            isMenuVisible = true
+            syncMenuVisibleUi(b)
             if (currentTabIndex == 0) {
                 loadProcessesList()
             }
@@ -857,17 +881,46 @@ class FloatingOverlayService : Service() {
     }
 
     private fun hideMenu() {
-        if (!isMenuVisible && menuBinding == null) return
+        if (!isMenuVisible) return
         stopLiveRefreshLoop()
         kbHelper?.hide()
-        restoreMenuNoFocus()
+        restoreMenuNoFocus(skipLayoutUpdate = true)
         isMenuVisible = false
         activeSheet = ActiveSheet.NONE
-        destroyMenuView()
+
         applyStealthToBubbleParams(menuIsOpen = false)
         bubbleBinding.root.visibility = View.VISIBLE
         updateBubbleWindowLayout()
-        bubbleBinding.root.requestLayout()
+
+        menuBinding?.let { b ->
+            b.operatorPickerOverlay.visibility = View.GONE
+            renderActionSheet(b)
+            b.root.visibility = View.GONE
+            applyStealthToMenuParams(allowKeyboardFocus = false, menuHidden = true)
+            if (b.root.isAttachedToWindow) {
+                try {
+                    windowManager.updateViewLayout(b.root, menuParams)
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+
+    private fun renderActiveTabUi(b: OverlayMenuBinding) {
+        when (currentTabIndex) {
+            0 -> renderProcessesTab(b)
+            1 -> {
+                renderMemoryOperatorUi(b)
+                renderMemoryCopyButtons(b)
+                renderLiveBadges(b)
+            }
+            2 -> {
+                renderEditorTab(b)
+                renderLiveBadges(b)
+            }
+            3 -> renderSpeedTab(b)
+            4 -> renderSettingsTab(b)
+        }
     }
 
     private fun selectMainTab(index: Int) {
@@ -875,6 +928,7 @@ class FloatingOverlayService : Service() {
         kbHelper?.hide()
         menuBinding?.let { b ->
             renderTabs(b)
+            renderActiveTabUi(b)
         }
         when (index) {
             0 -> loadProcessesList()
@@ -2578,6 +2632,28 @@ class FloatingOverlayService : Service() {
         }
     }
 
+    private fun syncMenuVisibleUi(b: OverlayMenuBinding) {
+        if (prefs.pid > 0 && prefs.packageName.isNotBlank() && cachedAttachedPkg != prefs.packageName) {
+            resolveAttachedAppLabelAndIconAsync(prefs.packageName)
+        }
+        if (savedOverlayPackage.isBlank() && prefs.packageName.isNotBlank()) {
+            savedOverlayPackage = prefs.packageName
+            kbHelper?.setFieldTextProgrammatically(KbFieldId.OVERLAY_PACKAGE, savedOverlayPackage)
+        }
+        if (savedOverlayPid.isBlank() && prefs.pid > 0) {
+            savedOverlayPid = prefs.pid.toString()
+            kbHelper?.setFieldTextProgrammatically(KbFieldId.OVERLAY_PID, savedOverlayPid)
+        }
+        if (savedOverlayToken.isBlank() && prefs.token.isNotBlank()) {
+            savedOverlayToken = prefs.token
+            kbHelper?.setFieldTextProgrammatically(KbFieldId.OVERLAY_TOKEN, savedOverlayToken)
+        }
+        updateRegionAndTypeUi()
+        renderTabs(b)
+        renderHeader(b)
+        renderActiveTabUi(b)
+    }
+
     private fun syncHeaderAndFields(connected: Boolean? = null) {
         if (connected != null) {
             isConnected = connected
@@ -2599,14 +2675,14 @@ class FloatingOverlayService : Service() {
             kbHelper?.setFieldTextProgrammatically(KbFieldId.OVERLAY_TOKEN, savedOverlayToken)
         }
 
+        if (!isMenuVisible) {
+            renderBubbleUi()
+            return
+        }
         updateRegionAndTypeUi()
-        renderBubbleUi()
         menuBinding?.let { b ->
             renderHeader(b)
-            renderProcessesTab(b)
-            renderLiveBadges(b)
-            renderSpeedTab(b)
-            renderSettingsTab(b)
+            renderActiveTabUi(b)
         }
     }
 
@@ -2638,15 +2714,24 @@ class FloatingOverlayService : Service() {
         bubbleParams.setTitle("sys_ui_orb_$stealthWindowTokenSuffix")
     }
 
-    private fun applyStealthToMenuParams(allowKeyboardFocus: Boolean = false) {
+    private fun applyStealthToMenuParams(
+        allowKeyboardFocus: Boolean = false,
+        menuHidden: Boolean = !isMenuVisible
+    ) {
         if (!::menuParams.isInitialized) return
-        val forceNoImeFocus = prefs.useBuiltInKeyboard || !allowKeyboardFocus
+        val forceNoImeFocus = menuHidden || prefs.useBuiltInKeyboard || !allowKeyboardFocus
         isMenuKeyboardFocused = !forceNoImeFocus
         var flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
-        if (forceNoImeFocus && prefs.useBuiltInKeyboard) {
-            flags = flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        if (menuHidden) {
+            flags = flags or
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        } else {
+            flags = flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+            if (forceNoImeFocus && prefs.useBuiltInKeyboard) {
+                flags = flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+            }
         }
         menuParams.flags = flags
         menuParams.dimAmount = 0f
@@ -2664,7 +2749,7 @@ class FloatingOverlayService : Service() {
         val mb = menuBinding
         if (mb != null && ::menuParams.isInitialized) {
             applyAccessibilityStealth(mb.root, enabled)
-            applyStealthToMenuParams(allowKeyboardFocus = false)
+            applyStealthToMenuParams(allowKeyboardFocus = false, menuHidden = !isMenuVisible)
             if (mb.root.isAttachedToWindow) {
                 try {
                     windowManager.updateViewLayout(mb.root, menuParams)
@@ -2675,10 +2760,10 @@ class FloatingOverlayService : Service() {
     }
 
     private fun enableMenuKeyboardFocus() {
-        if (prefs.useBuiltInKeyboard || !::menuParams.isInitialized) return
+        if (prefs.useBuiltInKeyboard || !::menuParams.isInitialized || !isMenuVisible) return
         val mb = menuBinding ?: return
         if (!isMenuKeyboardFocused) {
-            applyStealthToMenuParams(allowKeyboardFocus = true)
+            applyStealthToMenuParams(allowKeyboardFocus = true, menuHidden = false)
             if (mb.root.isAttachedToWindow) {
                 try {
                     windowManager.updateViewLayout(mb.root, menuParams)
@@ -2688,7 +2773,7 @@ class FloatingOverlayService : Service() {
         }
     }
 
-    private fun restoreMenuNoFocus() {
+    private fun restoreMenuNoFocus(skipLayoutUpdate: Boolean = false) {
         val mb = menuBinding ?: return
         if (!::menuParams.isInitialized) return
         val focused = mb.root.findFocus()
@@ -2698,8 +2783,8 @@ class FloatingOverlayService : Service() {
             focused.clearFocus()
         }
         if (isMenuKeyboardFocused || (prefs.useBuiltInKeyboard && (menuParams.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) == 0)) {
-            applyStealthToMenuParams(allowKeyboardFocus = false)
-            if (mb.root.isAttachedToWindow) {
+            applyStealthToMenuParams(allowKeyboardFocus = false, menuHidden = !isMenuVisible)
+            if (!skipLayoutUpdate && mb.root.isAttachedToWindow) {
                 try {
                     windowManager.updateViewLayout(mb.root, menuParams)
                 } catch (_: Exception) {
