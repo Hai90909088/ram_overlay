@@ -10,6 +10,7 @@ import androidx.lifecycle.lifecycleScope
 import com.ramdaemon.overlay.ui.MainScreen
 import com.ramdaemon.overlay.ui.MainUiState
 import com.ramdaemon.overlay.ui.RdTheme
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -18,6 +19,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var prefs: AppPrefs
     private val uiState = MainUiState()
     private var diagLoadedForRoot: Boolean? = null
+    private var diagJob: Job? = null
+    private var appPickerJob: Job? = null
+    private var lastBubbleNotifyMs: Long = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -37,9 +41,15 @@ class MainActivity : AppCompatActivity() {
                         }
                     },
                     onBubbleSizeChange = { sizeDp ->
-                        uiState.bubbleSizeDp = sizeDp
-                        prefs.bubbleSizeDp = sizeDp
-                        notifyServiceBubbleSize()
+                        if (uiState.bubbleSizeDp != sizeDp) {
+                            uiState.bubbleSizeDp = sizeDp
+                            prefs.bubbleSizeDp = sizeDp
+                            val now = System.currentTimeMillis()
+                            if (now - lastBubbleNotifyMs >= 80L) {
+                                lastBubbleNotifyMs = now
+                                notifyServiceBubbleSize()
+                            }
+                        }
                     },
                     onPackageChange = { uiState.packageName = it },
                     onPidChange = { uiState.pidText = it },
@@ -87,21 +97,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        lifecycleScope.launch {
-            try {
-                if (!FloatingOverlayService.isRunning) {
-                    val report = RamDaemonClient.cleanupStaleDaemonsOnLaunch(this@MainActivity, prefs.useRoot)
-                    if (report.killedProcesses > 0 || report.removedFiles > 0) {
-                        val cur = uiState.statusText
-                        if (cur.isBlank() || cur.startsWith("Trạng thái: Sẵn sàng")) {
-                            uiState.statusText =
-                                "Đã tự dọn ${report.killedProcesses} daemon cũ & ${report.removedFiles} file bị kẹt."
-                        }
-                    }
-                }
-            } catch (_: Throwable) {
-            }
-        }
         loadSavedFields(refreshDiagnostic = true)
         refreshPermissionUi()
         refreshOverlayButtonState()
@@ -111,7 +106,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         refreshPermissionUi()
         refreshOverlayButtonState()
-        loadSavedFields(refreshDiagnostic = true)
+        loadSavedFields(refreshDiagnostic = false)
     }
 
     private fun loadSavedFields(refreshDiagnostic: Boolean = false) {
@@ -129,7 +124,8 @@ class MainActivity : AppCompatActivity() {
             val targetUseRoot = prefs.useRoot
             diagLoadedForRoot = targetUseRoot
             uiState.engineInfoText = "Chế độ: App UI điều khiển\nĐang kiểm tra Module Core..."
-            lifecycleScope.launch {
+            diagJob?.cancel()
+            diagJob = lifecycleScope.launch {
                 val diag = RamDaemonClient.getEnvironmentDiagnostic(this@MainActivity, targetUseRoot)
                 uiState.engineInfoText = buildString {
                     append("Chế độ: App UI điều khiển · Lõi: Module")
@@ -219,7 +215,8 @@ class MainActivity : AppCompatActivity() {
     private fun openUserAppPicker() {
         uiState.showAppPicker = true
         uiState.pickerInfoText = "Đang quét ứng dụng đang chạy..."
-        lifecycleScope.launch {
+        appPickerJob?.cancel()
+        appPickerJob = lifecycleScope.launch {
             val apps = UserAppHelper.loadRunningApps(
                 this@MainActivity,
                 useRoot = prefs.useRoot

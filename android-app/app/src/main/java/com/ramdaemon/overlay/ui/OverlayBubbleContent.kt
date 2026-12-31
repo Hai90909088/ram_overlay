@@ -92,7 +92,7 @@ fun OverlayBubbleContent(
                 .background(RdColors.BubbleBg, CircleShape)
                 .border(2.dp, RdColors.AccentCyan, CircleShape)
                 .pointerInteropFilter { event ->
-                    when (event.action) {
+                    when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
                             dragState.initialRawX = event.rawX
                             dragState.initialRawY = event.rawY

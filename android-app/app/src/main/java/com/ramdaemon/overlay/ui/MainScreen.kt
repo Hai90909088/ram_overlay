@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -448,10 +448,10 @@ private fun UserAppPickerDialog(
                     .height(340.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                items(
+                itemsIndexed(
                     items = filtered,
-                    key = { "${it.pid}:${it.processName}:${it.packageName}" }
-                ) { item ->
+                    key = { idx, item -> "${item.pid}:${item.processName}:${item.packageName}:$idx" }
+                ) { _, item ->
                     UserAppRowCard(
                         item = item,
                         showKillButton = false,

@@ -16,7 +16,10 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 
 /**
  * Provides LifecycleOwner, ViewModelStoreOwner, and SavedStateRegistryOwner
- * for ComposeView windows hosted inside a Service via WindowManager.
+ * for a single ComposeView window hosted inside a Service via WindowManager.
+ *
+ * Always use a fresh instance per attached WindowManager ComposeView so that
+ * WindowRecomposer never gets stuck on a cancelled/detached recomposer.
  */
 class OverlayComposeLifecycleOwner : LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
 
@@ -41,28 +44,47 @@ class OverlayComposeLifecycleOwner : LifecycleOwner, ViewModelStoreOwner, SavedS
             attached = true
         }
         if (lifecycleRegistry.currentState == Lifecycle.State.INITIALIZED) {
-            lifecycleRegistry.currentState = Lifecycle.State.CREATED
+            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+        }
+    }
+
+    fun onStart() {
+        onCreate()
+        if (lifecycleRegistry.currentState == Lifecycle.State.CREATED) {
+            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         }
     }
 
     fun onResume() {
-        onCreate()
-        if (lifecycleRegistry.currentState != Lifecycle.State.DESTROYED &&
-            lifecycleRegistry.currentState != Lifecycle.State.RESUMED
-        ) {
-            lifecycleRegistry.currentState = Lifecycle.State.RESUMED
+        onStart()
+        if (lifecycleRegistry.currentState == Lifecycle.State.STARTED) {
+            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
         }
     }
 
     fun onPause() {
-        if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-            lifecycleRegistry.currentState = Lifecycle.State.CREATED
+        if (lifecycleRegistry.currentState == Lifecycle.State.RESUMED) {
+            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+        }
+    }
+
+    fun onStop() {
+        onPause()
+        if (lifecycleRegistry.currentState == Lifecycle.State.STARTED) {
+            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
         }
     }
 
     fun onDestroy() {
-        if (lifecycleRegistry.currentState != Lifecycle.State.DESTROYED) {
-            lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
+        if (lifecycleRegistry.currentState == Lifecycle.State.DESTROYED) {
+            return
+        }
+        if (lifecycleRegistry.currentState == Lifecycle.State.INITIALIZED) {
+            onCreate()
+        }
+        onStop()
+        if (lifecycleRegistry.currentState == Lifecycle.State.CREATED) {
+            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         }
         store.clear()
     }

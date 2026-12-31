@@ -1,6 +1,7 @@
 package com.ramdaemon.overlay.ui
 
 import android.graphics.drawable.Drawable
+import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -448,21 +449,26 @@ fun RdInputBox(
     }
 }
 
+private val drawableBitmapCache = LruCache<Int, androidx.compose.ui.graphics.ImageBitmap>(64)
+
 @Composable
 fun DrawableImage(
     drawable: Drawable?,
     contentDescription: String?,
     modifier: Modifier = Modifier,
-    sizePx: Int = 96
+    sizePx: Int = 64
 ) {
-    val bitmap = remember(drawable) {
+    val bitmap = remember(drawable, sizePx) {
         if (drawable == null) {
             null
         } else {
-            try {
+            val key = System.identityHashCode(drawable) * 31 + sizePx
+            drawableBitmapCache.get(key) ?: try {
                 val w = drawable.intrinsicWidth.takeIf { it > 0 }?.coerceAtMost(sizePx) ?: sizePx
                 val h = drawable.intrinsicHeight.takeIf { it > 0 }?.coerceAtMost(sizePx) ?: sizePx
-                drawable.toBitmap(w, h).asImageBitmap()
+                drawable.toBitmap(w, h).asImageBitmap().also {
+                    drawableBitmapCache.put(key, it)
+                }
             } catch (_: Throwable) {
                 null
             }

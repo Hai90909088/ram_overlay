@@ -8,7 +8,10 @@ import android.content.Intent
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -54,18 +57,19 @@ class FloatingOverlayService : Service() {
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val mainHandler = Handler(Looper.getMainLooper())
     private lateinit var windowManager: WindowManager
     private lateinit var prefs: AppPrefs
 
     private val uiState = OverlayUiState()
 
-    private val bubbleLifecycleOwner = OverlayComposeLifecycleOwner()
+    private var bubbleLifecycleOwner: OverlayComposeLifecycleOwner? = null
     private lateinit var bubbleComposeView: ComposeView
     private lateinit var bubbleParams: WindowManager.LayoutParams
     private var dragStartBubbleX = 0
     private var dragStartBubbleY = 0
 
-    private val menuLifecycleOwner = OverlayComposeLifecycleOwner()
+    private var menuLifecycleOwner: OverlayComposeLifecycleOwner? = null
     private var menuComposeView: ComposeView? = null
     private lateinit var menuParams: WindowManager.LayoutParams
 
@@ -84,6 +88,7 @@ class FloatingOverlayService : Service() {
     private var isScanBusy = false
     private var liveRefreshJob: Job? = null
     private var watchJob: Job? = null
+    private var processesLoadJob: Job? = null
     private var isResultsScrolling = false
     private var isEditorScrolling = false
 
@@ -97,7 +102,9 @@ class FloatingOverlayService : Service() {
     private var holdTurboJob: Job? = null
 
     private val menuCallbacks = object : OverlayMenuCallbacks {
-        override fun onMinimize() = hideMenu()
+        override fun onMinimize() {
+            mainHandler.post { hideMenu() }
+        }
         override fun onHeaderClick() = restoreMenuNoFocus()
         override fun onSelectTab(index: Int) = selectMainTab(index)
 
@@ -381,7 +388,9 @@ class FloatingOverlayService : Service() {
             }
         }
 
-        override fun onCloseService() = stopSelf()
+        override fun onCloseService() {
+            mainHandler.post { stopSelf() }
+        }
 
         // Action Sheet
         override fun onDismissSheet() {
@@ -487,32 +496,43 @@ class FloatingOverlayService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         isRunning = false
+        mainHandler.removeCallbacksAndMessages(null)
         stopLiveRefreshLoop()
         watchJob?.cancel()
         holdTurboJob?.cancel()
+        processesLoadJob?.cancel()
         serviceScope.cancel()
+        destroyMenuView()
+        val bubbleOwner = bubbleLifecycleOwner
+        bubbleLifecycleOwner = null
+        bubbleOwner?.onStop()
         try {
-            if (::bubbleComposeView.isInitialized && bubbleComposeView.isAttachedToWindow) {
-                windowManager.removeView(bubbleComposeView)
+            if (::bubbleComposeView.isInitialized) {
+                bubbleComposeView.disposeComposition()
+                if (bubbleComposeView.isAttachedToWindow) {
+                    windowManager.removeView(bubbleComposeView)
+                }
             }
         } catch (_: Exception) {
         }
-        try {
-            val mv = menuComposeView
-            if (mv != null && mv.isAttachedToWindow) {
-                windowManager.removeView(mv)
-            }
-        } catch (_: Exception) {
-        }
-        bubbleLifecycleOwner.onDestroy()
-        menuLifecycleOwner.onDestroy()
+        bubbleOwner?.onDestroy()
     }
 
     private fun setupBubble() {
-        bubbleLifecycleOwner.onResume()
-        bubbleComposeView = ComposeView(this).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnLifecycleDestroyed(bubbleLifecycleOwner))
-            bubbleLifecycleOwner.attachToView(this)
+        val owner = OverlayComposeLifecycleOwner().also { it.onCreate() }
+        bubbleLifecycleOwner = owner
+        val themedContext = ContextThemeWrapper(this, R.style.Theme_RamDaemonOverlay)
+        bubbleComposeView = ComposeView(themedContext).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            owner.attachToView(this)
+            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) {
+                    owner.onResume()
+                }
+
+                override fun onViewDetachedFromWindow(v: View) {
+                }
+            })
             setContent {
                 RdTheme {
                     OverlayBubbleContent(
@@ -536,13 +556,17 @@ class FloatingOverlayService : Service() {
                                 prefs.bubbleY = bubbleParams.y
                             }
                         },
-                        onBubbleTap = { showMenu() },
+                        onBubbleTap = {
+                            mainHandler.post { showMenu() }
+                        },
                         onMiniSpeedDown = { stepSpeedPreset(-1) },
                         onMiniSpeedUp = { stepSpeedPreset(+1) },
                         onMiniSpeedReset = { applySpeedRate(1.0) },
                         onMiniSpeedOpenTab = {
-                            showMenu()
-                            selectMainTab(3)
+                            mainHandler.post {
+                                showMenu()
+                                selectMainTab(3)
+                            }
                         },
                         onHoldTurboStart = { startHoldTurbo() },
                         onHoldTurboStop = { stopHoldTurbo() }
@@ -566,6 +590,9 @@ class FloatingOverlayService : Service() {
         applyStealthToBubbleParams(menuIsOpen = false)
         applyAccessibilityStealth(bubbleComposeView, prefs.antiDetectMenu)
         windowManager.addView(bubbleComposeView, bubbleParams)
+        if (bubbleComposeView.isAttachedToWindow) {
+            owner.onResume()
+        }
     }
 
     private fun dpToPx(dp: Int): Int {
@@ -583,13 +610,20 @@ class FloatingOverlayService : Service() {
         }
     }
 
-    private fun ensureMenuView(): ComposeView {
-        menuComposeView?.let { return it }
+    private fun createFreshMenuView(): Pair<ComposeView, OverlayComposeLifecycleOwner> {
+        val owner = OverlayComposeLifecycleOwner().also { it.onCreate() }
+        val themedContext = ContextThemeWrapper(this, R.style.Theme_RamDaemonOverlay)
+        val view = ComposeView(themedContext).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            owner.attachToView(this)
+            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) {
+                    owner.onResume()
+                }
 
-        menuLifecycleOwner.onCreate()
-        val view = ComposeView(this).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnLifecycleDestroyed(menuLifecycleOwner))
-            menuLifecycleOwner.attachToView(this)
+                override fun onViewDetachedFromWindow(v: View) {
+                }
+            })
             setOnTouchListener { _, event ->
                 if (event.action == MotionEvent.ACTION_OUTSIDE) {
                     restoreMenuNoFocus()
@@ -625,19 +659,35 @@ class FloatingOverlayService : Service() {
 
         applyStealthToMenuParams(allowKeyboardFocus = false)
         applyAccessibilityStealth(view, prefs.antiDetectMenu)
-        menuComposeView = view
-        return view
+        return view to owner
+    }
+
+    private fun destroyMenuView() {
+        val mv = menuComposeView
+        val owner = menuLifecycleOwner
+        menuComposeView = null
+        menuLifecycleOwner = null
+        owner?.onStop()
+        try {
+            mv?.disposeComposition()
+        } catch (_: Throwable) {
+        }
+        if (mv != null && mv.isAttachedToWindow) {
+            try {
+                windowManager.removeView(mv)
+            } catch (_: Exception) {
+            }
+        }
+        owner?.onDestroy()
     }
 
     private fun showMenu() {
         if (isMenuVisible) return
         try {
-            val mv = ensureMenuView()
-            menuParams.width = WindowManager.LayoutParams.MATCH_PARENT
-            menuParams.height = WindowManager.LayoutParams.MATCH_PARENT
-            menuParams.gravity = Gravity.TOP or Gravity.START
-            menuParams.x = 0
-            menuParams.y = 0
+            destroyMenuView()
+            val (mv, owner) = createFreshMenuView()
+            menuComposeView = mv
+            menuLifecycleOwner = owner
             syncHeaderAndFields()
 
             applyStealthToBubbleParams(menuIsOpen = true)
@@ -646,12 +696,9 @@ class FloatingOverlayService : Service() {
 
             applyStealthToMenuParams(allowKeyboardFocus = false)
             applyAccessibilityStealth(mv, prefs.antiDetectMenu)
-            menuLifecycleOwner.onResume()
-            if (!mv.isAttachedToWindow) {
-                windowManager.addView(mv, menuParams)
-            } else {
-                windowManager.updateViewLayout(mv, menuParams)
-                mv.visibility = View.VISIBLE
+            windowManager.addView(mv, menuParams)
+            if (mv.isAttachedToWindow) {
+                owner.onResume()
             }
             isMenuVisible = true
             if (uiState.currentTabIndex == 0) {
@@ -660,6 +707,7 @@ class FloatingOverlayService : Service() {
             updateLiveRefreshLoop()
         } catch (t: Throwable) {
             isMenuVisible = false
+            destroyMenuView()
             applyStealthToBubbleParams(menuIsOpen = false)
             bubbleComposeView.visibility = View.VISIBLE
             updateBubbleWindowLayout()
@@ -689,23 +737,17 @@ class FloatingOverlayService : Service() {
     }
 
     private fun hideMenu() {
-        if (!isMenuVisible) return
+        if (!isMenuVisible && menuComposeView == null) return
         stopLiveRefreshLoop()
         hideBuiltInKeyboard()
         restoreMenuNoFocus()
         isMenuVisible = false
         uiState.activeSheet = ActiveSheet.NONE
-        val mv = menuComposeView
-        if (mv != null && mv.isAttachedToWindow) {
-            try {
-                windowManager.removeView(mv)
-            } catch (_: Exception) {
-            }
-        }
-        menuLifecycleOwner.onPause()
+        destroyMenuView()
         applyStealthToBubbleParams(menuIsOpen = false)
         bubbleComposeView.visibility = View.VISIBLE
         updateBubbleWindowLayout()
+        bubbleComposeView.requestLayout()
     }
 
     private fun selectMainTab(index: Int) {
@@ -825,7 +867,8 @@ class FloatingOverlayService : Service() {
     }
 
     private fun loadProcessesList() {
-        serviceScope.launch {
+        processesLoadJob?.cancel()
+        processesLoadJob = serviceScope.launch {
             val apps = UserAppHelper.loadRunningApps(
                 this@FloatingOverlayService,
                 useRoot = prefs.useRoot
