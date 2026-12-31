@@ -110,7 +110,8 @@ class OverlayUiState {
     var changedResultPositions by mutableStateOf<Set<Int>>(emptySet())
     var isWatching by mutableStateOf(false)
     var watchValuesText by mutableStateOf("")
-    var copyButtonsEnabled by mutableStateOf(true)
+    var copySameCellBusy by mutableStateOf(false)
+    var copyAllBusy by mutableStateOf(false)
 
     // Tab 2: Editor
     var editorEntries by mutableStateOf<List<MemEntry>>(emptyList())

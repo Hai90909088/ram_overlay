@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -608,43 +609,49 @@ private fun MemoryTabContent(
                         .height(30.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    RdActionButton(
-                        text = "Edit All",
-                        onClick = callbacks::onMemoryEditAll,
-                        textColor = RdColors.AccentAmber,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        horizontalPadding = 4.dp,
-                        modifier = Modifier
-                            .weight(0.8f)
-                            .fillMaxHeight()
-                    )
-                    RdActionButton(
-                        text = "Copy cùng ô nhớ",
-                        onClick = callbacks::onMemoryCopySameCell,
-                        backgroundColor = RdColors.TealActive,
-                        borderColor = RdColors.TealBorder,
-                        textColor = RdColors.AccentCyan,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        enabled = state.copyButtonsEnabled,
-                        horizontalPadding = 4.dp,
-                        modifier = Modifier
-                            .weight(1.2f)
-                            .fillMaxHeight()
-                    )
-                    RdActionButton(
-                        text = "Copy toàn bộ",
-                        onClick = callbacks::onMemoryCopyAll,
-                        textColor = RdColors.AccentEmerald,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        enabled = state.copyButtonsEnabled,
-                        horizontalPadding = 4.dp,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                    )
+                    key("mem_edit_all") {
+                        RdActionButton(
+                            text = "Edit All",
+                            onClick = callbacks::onMemoryEditAll,
+                            textColor = RdColors.AccentAmber,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            horizontalPadding = 4.dp,
+                            modifier = Modifier
+                                .weight(0.8f)
+                                .fillMaxHeight()
+                        )
+                    }
+                    key("mem_copy_same") {
+                        RdActionButton(
+                            text = "Copy cùng ô nhớ",
+                            onClick = callbacks::onMemoryCopySameCell,
+                            backgroundColor = RdColors.TealActive,
+                            borderColor = RdColors.TealBorder,
+                            textColor = RdColors.AccentCyan,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            enabled = !state.copySameCellBusy,
+                            horizontalPadding = 4.dp,
+                            modifier = Modifier
+                                .weight(1.2f)
+                                .fillMaxHeight()
+                        )
+                    }
+                    key("mem_copy_all") {
+                        RdActionButton(
+                            text = "Copy toàn bộ",
+                            onClick = callbacks::onMemoryCopyAll,
+                            textColor = RdColors.AccentEmerald,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            enabled = !state.copyAllBusy,
+                            horizontalPadding = 4.dp,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                    }
                 }
             }
 

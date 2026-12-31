@@ -968,7 +968,12 @@ class FloatingOverlayService : Service() {
             logConsole("Chưa kết nối PID")
             return
         }
-        uiState.copyButtonsEnabled = false
+        if (uiState.copySameCellBusy || uiState.copyAllBusy) return
+        if (onlySameCell) {
+            uiState.copySameCellBusy = true
+        } else {
+            uiState.copyAllBusy = true
+        }
 
         val modeArg = if (onlySameCell) "same" else "all"
         serviceScope.launch {
@@ -1042,7 +1047,11 @@ class FloatingOverlayService : Service() {
                 }
                 refreshFreezeList()
             } finally {
-                uiState.copyButtonsEnabled = true
+                if (onlySameCell) {
+                    uiState.copySameCellBusy = false
+                } else {
+                    uiState.copyAllBusy = false
+                }
             }
         }
     }

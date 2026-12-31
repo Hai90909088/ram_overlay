@@ -2,12 +2,15 @@ package com.ramdaemon.overlay.ui
 
 import android.graphics.drawable.Drawable
 import android.util.LruCache
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -27,11 +30,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -167,22 +172,45 @@ fun RdActionButton(
     horizontalPadding: Dp = 8.dp
 ) {
     val shape = RoundedCornerShape(cornerRadius)
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val flashAlpha by animateFloatAsState(
+        targetValue = if (isPressed && enabled) 0.22f else 0f,
+        animationSpec = tween(durationMillis = if (isPressed) 40 else 150),
+        label = "rd_action_btn_flash"
+    )
+    val effectiveBg = if (enabled) backgroundColor else backgroundColor.copy(alpha = backgroundColor.alpha * 0.45f)
+    val effectiveBorder = borderColor?.let {
+        if (enabled) it else it.copy(alpha = it.alpha * 0.45f)
+    }
+    val effectiveTextColor = if (enabled) textColor else textColor.copy(alpha = textColor.alpha * 0.45f)
+
     Box(
         modifier = modifier
-            .alpha(if (enabled) 1f else 0.45f)
             .clip(shape)
-            .background(backgroundColor, shape)
+            .background(effectiveBg, shape)
             .then(
-                if (borderColor != null) Modifier.border(borderWidth, borderColor, shape)
+                if (effectiveBorder != null) Modifier.border(borderWidth, effectiveBorder, shape)
                 else Modifier
             )
-            .clickable(enabled = enabled, onClick = onClick)
+            .drawWithContent {
+                drawContent()
+                if (flashAlpha > 0f) {
+                    drawRect(Color.White.copy(alpha = flashAlpha))
+                }
+            }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                onClick = onClick
+            )
             .padding(horizontal = horizontalPadding),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
-            color = textColor,
+            color = effectiveTextColor,
             fontSize = fontSize,
             fontWeight = fontWeight,
             fontFamily = fontFamily,
