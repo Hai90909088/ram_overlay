@@ -2,6 +2,7 @@
 #include "freeze_sig.h"
 #include "proc_maps.h"
 #include "mem_pvm.h"
+#include "mem_io.h"
 #include <ctype.h>
 #include <fcntl.h>
 #include <inttypes.h>
@@ -93,8 +94,12 @@ static int fsig_looks_like_art_ptr32(uint32_t v) {
 }
 
 static ssize_t fsig_read_mem(int pid, int fallback_fd, uint64_t addr, void *buf, size_t len) {
-    (void)fallback_fd;
-    return mem_read_pvm((pid_t)pid, addr, buf, len);
+    ssize_t n = mem_read_pvm((pid_t)pid, addr, buf, len);
+    if (n == (ssize_t)len) return n;
+    if (fallback_fd >= 0) {
+        return mem_read(fallback_fd, addr, buf, len);
+    }
+    return n;
 }
 
 static void fsig_sanitize_token(const char *src, char *dst, size_t cap) {
@@ -339,7 +344,9 @@ int freeze_sig_capture(int pid, uint64_t addr, ValueType type, const char *excl_
         uint8_t mask[FSIG_MAX_WIN];
         memset(mask, 1, sizeof(mask));
 
-        int ffd = -1;
+        char mpath[64];
+        snprintf(mpath, sizeof(mpath), "/proc/%d/mem", pid);
+        int ffd = open(mpath, O_RDONLY);
 
         ssize_t n0 = fsig_read_mem(pid, ffd, win_start, s0, win_len);
         if (n0 == (ssize_t)win_len) {
@@ -570,7 +577,9 @@ int freeze_sig_resolve(int pid, uint32_t reg_mask, const char *lib_name,
         return -1;
     }
 
-    int ffd = -1;
+    char mpath[64];
+    snprintf(mpath, sizeof(mpath), "/proc/%d/mem", pid);
+    int ffd = open(mpath, O_RDONLY);
 
     // Priority 1: Static .so + offset resolution
     if (lib_name && strcmp(lib_name, "-") != 0 && lib_off > 0) {
@@ -817,7 +826,11 @@ int freeze_sig_read(int pid, uint64_t addr, ValueType type, FILE *out) {
     unsigned char buf[16];
     memset(buf, 0, sizeof(buf));
 
-    ssize_t got = fsig_read_mem(pid, -1, addr, buf, vsz);
+    char mpath[64];
+    snprintf(mpath, sizeof(mpath), "/proc/%d/mem", pid);
+    int ffd = open(mpath, O_RDONLY);
+    ssize_t got = fsig_read_mem(pid, ffd, addr, buf, vsz);
+    if (ffd >= 0) close(ffd);
 
     if (got != (ssize_t)vsz) {
         fprintf(out, "LIVE_ERR\n");
@@ -982,7 +995,9 @@ int freeze_sig_twin_resolve(int pid, uint32_t reg_mask, ValueType type,
     uint32_t primary_mask = reg_mask;
     uint32_t scan_mask = reg_mask | REG_ANON | REG_CPP_ALLOC | REG_JAVA_HEAP;
 
-    int ffd = -1;
+    char mpath[64];
+    snprintf(mpath, sizeof(mpath), "/proc/%d/mem", pid);
+    int ffd = open(mpath, O_RDONLY);
 
     const size_t CHUNK = 1u << 20; // 1 MB
     const size_t PAD = FSIG_MAX_CORE;
@@ -1127,7 +1142,11 @@ int freeze_sig_check_rw(int pid, uint64_t addr, size_t len, FILE *out) {
     }
 
     unsigned char probe[16];
-    ssize_t got = fsig_read_mem(pid, -1, addr, probe, len);
+    char mpath[64];
+    snprintf(mpath, sizeof(mpath), "/proc/%d/mem", pid);
+    int ffd = open(mpath, O_RDONLY);
+    ssize_t got = fsig_read_mem(pid, ffd, addr, probe, len);
+    if (ffd >= 0) close(ffd);
 
     fprintf(out, "CHECK_OK %d\n", (got == (ssize_t)len) ? 1 : 0);
     return 0;

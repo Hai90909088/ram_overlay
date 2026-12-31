@@ -146,38 +146,25 @@ static void watcher_loop(int pid) {
         tick++;
 
         int dirty = 0;
-        if (n > 0) {
-            uint64_t addrs[WATCH_MAX];
-            size_t lens[WATCH_MAX];
-            unsigned char raw16[WATCH_MAX * 16];
-            int ok[WATCH_MAX];
+        for (size_t i = 0; i < n; i++) {
+            WatchSlot *s = &slots[i];
+            size_t vsz = value_type_size(s->type);
+            unsigned char raw[16] = {0};
+            ssize_t got = mem_read_pvm((pid_t)pid, s->addr, raw, vsz);
+            if (got != (ssize_t)vsz) continue;
 
-            for (size_t i = 0; i < n; i++) {
-                addrs[i] = slots[i].addr;
-                size_t vsz = value_type_size(slots[i].type);
-                lens[i] = vsz <= 16 ? vsz : 16;
+            if (!s->has_value) {
+                memcpy(s->raw, raw, vsz);
+                format_value(s->type, raw, s->cur, sizeof(s->cur));
+                s->has_value = 1;
+                dirty = 1;
+                continue;
             }
-            if (mem_batch_read_mixed((pid_t)pid, -1, addrs, lens, raw16, ok, n) == 0) {
-                for (size_t i = 0; i < n; i++) {
-                    if (!ok[i]) continue;
-                    WatchSlot *s = &slots[i];
-                    size_t vsz = lens[i];
-                    const unsigned char *raw = raw16 + i * 16;
-
-                    if (!s->has_value) {
-                        memcpy(s->raw, raw, vsz);
-                        format_value(s->type, raw, s->cur, sizeof(s->cur));
-                        s->has_value = 1;
-                        dirty = 1;
-                        continue;
-                    }
-                    if (memcmp(s->raw, raw, vsz) != 0) {
-                        memcpy(s->raw, raw, vsz);
-                        memcpy(s->prev, s->cur, sizeof(s->prev));
-                        format_value(s->type, raw, s->cur, sizeof(s->cur));
-                        dirty = 1;
-                    }
-                }
+            if (memcmp(s->raw, raw, vsz) != 0) {
+                memcpy(s->raw, raw, vsz);
+                memcpy(s->prev, s->cur, sizeof(s->prev));
+                format_value(s->type, raw, s->cur, sizeof(s->cur));
+                dirty = 1;
             }
         }
 
@@ -243,7 +230,6 @@ static void watch_start(int pid) {
 }
 
 int watch_add(int pid, ValueType type, uint64_t addr) {
-    if (!kpm_is_available()) return -1;
     char lp[128];
     list_path(pid, lp, sizeof(lp));
 

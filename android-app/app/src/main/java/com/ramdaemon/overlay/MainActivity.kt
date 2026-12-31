@@ -96,7 +96,7 @@ class MainActivity : AppCompatActivity() {
         if (needDiag) {
             val targetUseRoot = prefs.useRoot
             diagLoadedForRoot = targetUseRoot
-            uiState.engineInfoText = "Đang kiểm tra KPM Engine..."
+            uiState.engineInfoText = "Đang kiểm tra Module..."
             diagJob?.cancel()
             diagJob = lifecycleScope.launch {
                 val diag = RamDaemonClient.getEnvironmentDiagnostic(this@MainActivity, targetUseRoot)
@@ -107,16 +107,16 @@ class MainActivity : AppCompatActivity() {
 
     private fun formatConciseDiagnostic(raw: String): String {
         val lines = raw.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        val kpmLine = lines.firstOrNull { it.startsWith("Trạng thái KPM:") }
-            ?.removePrefix("Trạng thái KPM:")
+        val modLine = lines.firstOrNull { it.startsWith("Trạng thái Module:") }
+            ?.removePrefix("Trạng thái Module:")
             ?.trim()
         val engRaw = lines.firstOrNull { it.contains("Lõi:") }
             ?.substringAfter("Lõi:")
             ?.trim()
         val engShort = when {
             engRaw == null -> null
-            engRaw.contains("KERNEL", ignoreCase = true) || engRaw.contains("THUẦN KPM", ignoreCase = true) -> "Thuần KPM"
-            engRaw.contains("KPM_REQUIRED", ignoreCase = true) -> "Chờ nạp KPM"
+            engRaw.contains("KERNEL", ignoreCase = true) -> "Kernel KPM"
+            engRaw.contains("ROOT", ignoreCase = true) -> "Root Daemon"
             else -> engRaw
         }
         val tsLine = lines.firstOrNull { it.startsWith("TimeScale Core:") }
@@ -125,8 +125,8 @@ class MainActivity : AppCompatActivity() {
             ?.trim()
 
         val out = mutableListOf<String>()
-        if (!kpmLine.isNullOrEmpty()) {
-            out.add("• KPM: $kpmLine")
+        if (!modLine.isNullOrEmpty()) {
+            out.add("• Module: $modLine")
         }
         val details = buildList {
             if (!engShort.isNullOrEmpty()) add("Lõi: $engShort")

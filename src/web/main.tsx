@@ -89,7 +89,7 @@ function App() {
             { id: 'overview', label: 'Overview & Fixes', icon: Shield },
             { id: 'features', label: 'Key Features', icon: Layers },
             { id: 'architecture', label: 'C Daemon Architecture', icon: Terminal },
-            { id: 'module', label: 'APatch KPM (hmkpm.kpm)', icon: Smartphone }
+            { id: 'module', label: 'APatch / Magisk Module', icon: Smartphone }
           ].map(tab => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -205,20 +205,20 @@ function App() {
 
         {activeTab === 'module' && (
           <div className="bg-[#0F172A]/80 border border-slate-800 rounded-2xl p-6">
-            <h3 className="text-lg font-bold text-white mb-2">KernelPatch Module (hmkpm.kpm)</h3>
+            <h3 className="text-lg font-bold text-white mb-2">APatch / Magisk Flashable Module</h3>
             <p className="text-slate-300 text-sm mb-4">
-              The project builds <code className="text-[#00E5FF] bg-slate-900 px-1.5 py-0.5 rounded text-xs">hmkpm.kpm</code> from HuntMemory-KPM alongside the self-contained APK (which bundles <code className="text-[#00E5FF]">libsys_sync.so</code> and <code className="text-[#00E5FF]">libtime_sync.so</code>).
+              The project automatically builds <code className="text-[#00E5FF] bg-slate-900 px-1.5 py-0.5 rounded text-xs">sys_sync_module_apatch.zip</code> bundling <code className="text-[#00E5FF]">sys_sync</code> binary and <code className="text-[#00E5FF]">libtime_sync.so</code>.
             </p>
             <div className="flex items-center space-x-4">
               <a
-                href="/hmkpm.kpm"
+                href="/sys_sync_module_apatch.zip"
                 download
                 className="px-4 py-2 rounded-xl bg-[#00E5FF] text-[#0B101B] text-xs font-bold hover:bg-[#A5F3FC] transition flex items-center space-x-2"
               >
                 <Download className="w-4 h-4" />
-                <span>Download hmkpm.kpm</span>
+                <span>Download Module ZIP</span>
               </a>
-              <span className="text-xs text-slate-400">Load directly in APatch &gt; KPM tab without rebooting.</span>
+              <span className="text-xs text-slate-400">Ready for APatch, KernelSU, or Magisk installation.</span>
             </div>
           </div>
         )}

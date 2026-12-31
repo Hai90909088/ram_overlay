@@ -2,6 +2,7 @@
 #include "scanner.h"
 #include "proc_maps.h"
 #include "mem_pvm.h"
+#include "mem_io.h"
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,6 +11,7 @@
 #include <inttypes.h>
 #include <fcntl.h>
 #include <pthread.h>
+#include <sys/uio.h>
 #include <unistd.h>
 
 #define MAX_CANDIDATES 500000
@@ -364,17 +366,69 @@ static int should_scan_region_mask(const MemRegion *r, uint32_t region_mask) {
     return 1;
 }
 
-// --- KPM resident-page lookup (replaces /proc/<pid>/pagemap) ----------------
+// --- pagemap present-filter -------------------------------------------------
 
-static size_t kpm_resident_lower_bound(const struct hmkpm_region_entry *regs, size_t n, uint64_t addr) {
-    size_t lo = 0, hi = n;
-    while (lo < hi) {
-        size_t mid = lo + (hi - lo) / 2;
-        uint64_t end = regs[mid].start_va + regs[mid].size;
-        if (end <= addr) lo = mid + 1;
-        else hi = mid;
+typedef struct {
+    int fd;
+    pid_t pid;
+} PageMapCtx;
+
+static int pagemap_open(PageMapCtx *ctx, pid_t pid) {
+    char path[64];
+    snprintf(path, sizeof(path), "/proc/%d/pagemap", pid);
+    ctx->fd = open(path, O_RDONLY);
+    ctx->pid = pid;
+    return ctx->fd >= 0 ? 0 : -1;
+}
+
+static void pagemap_close(PageMapCtx *ctx) {
+    if (ctx->fd >= 0) close(ctx->fd);
+    ctx->fd = -1;
+}
+
+#define PAGEMAP_BATCH_PAGES 16384ULL
+
+static long pagemap_present_pages(PageMapCtx *ctx, uint64_t start, uint64_t end,
+                                  uint64_t *entries_scratch,
+                                  uint64_t **out_pages) {
+    uint64_t first = start / 4096;
+    uint64_t npages = (end - start + 4095) / 4096;
+    if (npages == 0 || npages > (1ULL << 26)) { *out_pages = NULL; return -1; }
+
+    size_t cap = 4096;
+    uint64_t *pages = malloc(sizeof(uint64_t) * cap);
+    if (!pages) { *out_pages = NULL; return -1; }
+
+    uint64_t chunk_pages = npages < PAGEMAP_BATCH_PAGES ? npages : PAGEMAP_BATCH_PAGES;
+
+    long count = 0;
+    uint64_t offset_pages = 0;
+    while (offset_pages < npages) {
+        uint64_t todo = npages - offset_pages;
+        if (todo > chunk_pages) todo = chunk_pages;
+        off_t file_off = (off_t)((first + offset_pages) * 8ULL);
+        ssize_t got = pread(ctx->fd, entries_scratch, (size_t)todo * 8, file_off);
+        if (got <= 0) break;
+        uint64_t nread = (uint64_t)got / 8;
+        for (uint64_t i = 0; i < nread; i++) {
+            if ((entries_scratch[i] >> 63) & 1) {
+                if ((size_t)count == cap) {
+                    size_t newcap = cap * 2;
+                    uint64_t *tmp = realloc(pages, sizeof(uint64_t) * newcap);
+                    if (!tmp) {
+                        free(pages); *out_pages = NULL; return -1;
+                    }
+                    pages = tmp;
+                    cap = newcap;
+                }
+                pages[count++] = first + offset_pages + i;
+            }
+        }
+        offset_pages += nread;
+        if (nread < todo) break;
     }
-    return lo;
+    *out_pages = pages;
+    return count;
 }
 
 int result_push_typed(ScanResult *r, uint64_t addr, ValueType type, const unsigned char *value, size_t value_size) {
@@ -511,48 +565,43 @@ static void scan_buffer_for_types(const unsigned char *buf, size_t got, uint64_t
 #define SCAN_BATCH_BYTES (SCAN_CHUNK_STRIDE * RUN_BATCH_IOV)
 
 static void flush_run_batch(int pid, unsigned char *buf,
+                            struct iovec *local, struct iovec *remote,
                             const uint64_t *base_addrs, const uint64_t *scan_limits,
                             const size_t *buf_offs, const size_t *lens, size_t nbatch,
                             const ValueType *types, size_t ntypes,
                             const unsigned char values[][16],
                             ScanResult *out, int *capped,
                             size_t *global_found, int *global_capped) {
-    if (!kpm_is_available()) return;
-
-    unsigned char *dsts[RUN_BATCH_IOV];
-    size_t got_lens[RUN_BATCH_IOV];
-    for (size_t i = 0; i < nbatch; i++) {
-        dsts[i] = buf + buf_offs[i];
-        got_lens[i] = 0;
-    }
-
-    if (kpm_has_feature(HMKPM_FEATURE_READ_BATCH) &&
-        mem_batch_read_spans((pid_t)pid, base_addrs, lens, dsts, got_lens, nbatch) == 0) {
-        for (size_t i = 0; i < nbatch && !(*capped); i++) {
-            if (global_capped && __atomic_load_n(global_capped, __ATOMIC_RELAXED)) {
-                *capped = 1;
-                break;
-            }
-            if (got_lens[i] > 0) {
-                scan_buffer_for_types(dsts[i], got_lens[i], base_addrs[i], scan_limits[i],
-                                      types, ntypes, values, out, capped,
-                                      global_found, global_capped);
-            }
-        }
-        return;
-    }
-
-    for (size_t i = 0; i < nbatch && !(*capped); i++) {
+    size_t pos = 0;
+    while (pos < nbatch && !(*capped)) {
         if (global_capped && __atomic_load_n(global_capped, __ATOMIC_RELAXED)) {
             *capped = 1;
             break;
         }
-        ssize_t got = mem_read_pvm((pid_t)pid, base_addrs[i], dsts[i], lens[i]);
-        if (got > 0) {
-            scan_buffer_for_types(dsts[i], (size_t)got, base_addrs[i], scan_limits[i],
-                                  types, ntypes, values, out, capped,
-                                  global_found, global_capped);
+        int rem = (int)(nbatch - pos);
+        ssize_t n = process_vm_readv((pid_t)pid, local + pos, rem, remote + pos, rem, 0);
+        if (n > 0) {
+            size_t bytes = (size_t)n;
+            while (pos < nbatch && bytes > 0 && !(*capped)) {
+                size_t take = bytes < lens[pos] ? bytes : lens[pos];
+                scan_buffer_for_types(buf + buf_offs[pos], take, base_addrs[pos], scan_limits[pos],
+                                      types, ntypes, values, out, capped,
+                                      global_found, global_capped);
+                bytes -= take;
+                if (take < lens[pos]) {
+                    pos++; // phan con lai bi loi EFAULT -> bo qua phan loi va tiep tuc
+                    break;
+                }
+                pos++;
+            }
+            continue;
         }
+        if (n < 0 && errno == EINTR) continue;
+        if (n == 0 || (n < 0 && errno == EFAULT)) {
+            pos++;
+            continue;
+        }
+        break;
     }
 }
 
@@ -571,6 +620,8 @@ typedef struct {
     const ScanTask *tasks;
     size_t ntasks;
     size_t next_task;
+    int have_pm;
+    PageMapCtx pm;
     size_t global_found;
     int global_capped;
 } ScanFirstShared;
@@ -592,11 +643,16 @@ static void *scan_first_worker_fn(void *arg) {
     w->alloc_failed = 0;
 
     unsigned char *buf = malloc(SCAN_BATCH_BYTES);
-    if (!buf) {
+    uint64_t *pm_scratch = s->have_pm ? malloc((size_t)PAGEMAP_BATCH_PAGES * 8) : NULL;
+    if (!buf || (s->have_pm && !pm_scratch)) {
+        free(buf);
+        free(pm_scratch);
         w->alloc_failed = 1;
         return NULL;
     }
 
+    struct iovec batch_local[RUN_BATCH_IOV];
+    struct iovec batch_remote[RUN_BATCH_IOV];
     uint64_t batch_base[RUN_BATCH_IOV];
     uint64_t batch_limit[RUN_BATCH_IOV];
     size_t batch_off[RUN_BATCH_IOV];
@@ -618,47 +674,99 @@ static void *scan_first_worker_fn(void *arg) {
         uint64_t read_end = task->scan_end + overlap;
         if (read_end < task->scan_end || read_end > task->region_end) read_end = task->region_end;
 
-        uint64_t addr = task->start;
-        while (addr < task->scan_end && !capped) {
-            if (__atomic_load_n(&s->global_capped, __ATOMIC_RELAXED)) {
-                capped = 1;
-                break;
-            }
-            uint64_t chunk_scan_end = addr + SCAN_READ_CHUNK;
-            if (chunk_scan_end < addr || chunk_scan_end > task->scan_end) {
-                chunk_scan_end = task->scan_end;
-            }
-            uint64_t chunk_read_end = chunk_scan_end + overlap;
-            if (chunk_read_end < chunk_scan_end || chunk_read_end > read_end) {
-                chunk_read_end = read_end;
-            }
-            size_t want = (size_t)(chunk_read_end - addr);
-            if (nbatch == RUN_BATCH_IOV || batch_bytes + want > SCAN_BATCH_BYTES) {
-                flush_run_batch(s->pid, buf,
-                                batch_base, batch_limit, batch_off, batch_len, nbatch,
-                                s->types, s->ntypes, s->values,
-                                &w->res, &capped, &s->global_found, &s->global_capped);
-                nbatch = 0;
-                batch_bytes = 0;
-                if (capped) break;
-            }
-            batch_base[nbatch] = addr;
-            batch_limit[nbatch] = chunk_scan_end;
-            batch_off[nbatch] = batch_bytes;
-            batch_len[nbatch] = want;
-            nbatch++;
-            batch_bytes += want;
-            addr = chunk_scan_end;
+        uint64_t *pages = NULL;
+        long npages = -1;
+        if (s->have_pm) {
+            npages = pagemap_present_pages(&s->pm, task->start, read_end, pm_scratch, &pages);
         }
+
+        if (!s->have_pm || npages <= 0) {
+            free(pages);
+            if (!s->have_pm) {
+                uint64_t addr = task->start;
+                while (addr < task->scan_end && !capped) {
+                    if (__atomic_load_n(&s->global_capped, __ATOMIC_RELAXED)) {
+                        capped = 1;
+                        break;
+                    }
+                    uint64_t chunk_scan_end = addr + SCAN_READ_CHUNK;
+                    if (chunk_scan_end < addr || chunk_scan_end > task->scan_end) {
+                        chunk_scan_end = task->scan_end;
+                    }
+                    uint64_t chunk_read_end = chunk_scan_end + overlap;
+                    if (chunk_read_end < chunk_scan_end || chunk_read_end > read_end) {
+                        chunk_read_end = read_end;
+                    }
+                    size_t want = (size_t)(chunk_read_end - addr);
+                    ssize_t got = mem_read_pvm((pid_t)s->pid, addr, buf, want);
+                    if (got <= 0) break;
+                    scan_buffer_for_types(buf, (size_t)got, addr, chunk_scan_end,
+                                          s->types, s->ntypes, s->values,
+                                          &w->res, &capped, &s->global_found, &s->global_capped);
+                    addr = chunk_scan_end;
+                }
+            }
+            continue;
+        }
+
+        uint64_t run_first = pages[0];
+        uint64_t prev = pages[0];
+        for (long k = 0; k <= npages; k++) {
+            uint64_t cur = (k == npages) ? (prev + 1) : pages[k];
+            if (k == npages || cur != prev + 1) {
+                uint64_t rs = run_first * 4096ULL;
+                if (rs < task->start) rs = task->start;
+                uint64_t re = (prev + 1) * 4096ULL;
+                if (re > read_end) re = read_end;
+                uint64_t run_scan_end = re < task->scan_end ? re : task->scan_end;
+                uint64_t addr = rs;
+                while (addr < run_scan_end && !capped) {
+                    uint64_t chunk_scan_end = addr + SCAN_READ_CHUNK;
+                    if (chunk_scan_end < addr || chunk_scan_end > run_scan_end) {
+                        chunk_scan_end = run_scan_end;
+                    }
+                    uint64_t chunk_read_end = chunk_scan_end + overlap;
+                    if (chunk_read_end < chunk_scan_end || chunk_read_end > re) {
+                        chunk_read_end = re;
+                    }
+                    size_t want = (size_t)(chunk_read_end - addr);
+                    if (nbatch == RUN_BATCH_IOV || batch_bytes + want > SCAN_BATCH_BYTES) {
+                        flush_run_batch(s->pid, buf, batch_local, batch_remote,
+                                        batch_base, batch_limit, batch_off, batch_len, nbatch,
+                                        s->types, s->ntypes, s->values,
+                                        &w->res, &capped, &s->global_found, &s->global_capped);
+                        nbatch = 0;
+                        batch_bytes = 0;
+                        if (capped) break;
+                    }
+                    batch_local[nbatch].iov_base = buf + batch_bytes;
+                    batch_local[nbatch].iov_len = want;
+                    batch_remote[nbatch].iov_base = (void *)(uintptr_t)addr;
+                    batch_remote[nbatch].iov_len = want;
+                    batch_base[nbatch] = addr;
+                    batch_limit[nbatch] = chunk_scan_end;
+                    batch_off[nbatch] = batch_bytes;
+                    batch_len[nbatch] = want;
+                    nbatch++;
+                    batch_bytes += want;
+                    addr = chunk_scan_end;
+                }
+                if (capped) break;
+                run_first = cur;
+            }
+            prev = cur;
+        }
+        free(pages);
     }
 
     if (nbatch > 0 && !capped) {
-        flush_run_batch(s->pid, buf,
+        flush_run_batch(s->pid, buf, batch_local, batch_remote,
                         batch_base, batch_limit, batch_off, batch_len, nbatch,
                         s->types, s->ntypes, s->values,
                         &w->res, &capped, &s->global_found, &s->global_capped);
     }
 
+    free(pm_scratch);
     free(buf);
     return NULL;
 }
@@ -671,163 +779,9 @@ static int cmp_candidate_addr(const void *a, const void *b) {
     return ((int)ca->type > (int)cb->type) - ((int)ca->type < (int)cb->type);
 }
 
-static int value_type_to_kpm_scan_type(ValueType t, uint8_t *out_kpm_type) {
-    switch (t) {
-        case VAL_I8:  *out_kpm_type = HMKPM_SCAN_TYPE_I8;  return 1;
-        case VAL_U8:  *out_kpm_type = HMKPM_SCAN_TYPE_U8;  return 1;
-        case VAL_I16: *out_kpm_type = HMKPM_SCAN_TYPE_I16; return 1;
-        case VAL_U16: *out_kpm_type = HMKPM_SCAN_TYPE_U16; return 1;
-        case VAL_I32: *out_kpm_type = HMKPM_SCAN_TYPE_I32; return 1;
-        case VAL_U32: *out_kpm_type = HMKPM_SCAN_TYPE_U32; return 1;
-        case VAL_I64: *out_kpm_type = HMKPM_SCAN_TYPE_I64; return 1;
-        case VAL_U64: *out_kpm_type = HMKPM_SCAN_TYPE_U64; return 1;
-        case VAL_F32: *out_kpm_type = HMKPM_SCAN_TYPE_F32; return 1;
-        case VAL_F64: *out_kpm_type = HMKPM_SCAN_TYPE_F64; return 1;
-        default: return 0;
-    }
-}
-
-static uint64_t pack_scalar_u64(ValueType t, const unsigned char *buf) {
-    uint64_t v = 0;
-    size_t vsz = value_type_size(t);
-    if (vsz > 8) vsz = 8;
-    memcpy(&v, buf, vsz);
-    return v;
-}
-
-static size_t collect_scan_ranges(const MemMap *map, uint32_t region_mask,
-                                  struct hmkpm_scan_range **out_ranges) {
-    struct hmkpm_scan_range *ranges = NULL;
-    size_t nranges = 0, cap_ranges = 0;
-    for (size_t i = 0; i < map->count; i++) {
-        const MemRegion *r = &map->regions[i];
-        if (!should_scan_region_mask(r, region_mask)) continue;
-        if (r->end <= r->start) continue;
-        if (nranges == cap_ranges) {
-            size_t newcap = cap_ranges ? cap_ranges * 2 : 128;
-            struct hmkpm_scan_range *tmp = realloc(ranges, sizeof(*tmp) * newcap);
-            if (!tmp) { free(ranges); *out_ranges = NULL; return 0; }
-            ranges = tmp;
-            cap_ranges = newcap;
-        }
-        ranges[nranges].start_va = r->start;
-        ranges[nranges].size = r->end - r->start;
-        nranges++;
-    }
-    *out_ranges = ranges;
-    return nranges;
-}
-
-static int try_kpm_scan_single(int pid, const struct hmkpm_scan_range *ranges, size_t nranges,
-                               ValueType type, const unsigned char *target_val,
-                               ScanResult *out, int *out_capped) {
-    uint8_t ktype = 0;
-    if (!value_type_to_kpm_scan_type(type, &ktype)) return -1;
-    if (!kpm_has_feature(HMKPM_FEATURE_SCAN_KERNEL)) return -1;
-    if (nranges == 0 || out->count >= MAX_CANDIDATES) {
-        if (out->count >= MAX_CANDIDATES) *out_capped = 1;
-        return 0;
-    }
-
-    size_t vsz = value_type_size(type);
-    uint64_t exact_u64 = pack_scalar_u64(type, target_val);
-    uint32_t base_flags = HMKPM_SCAN_FLAG_WITH_VALUES | HMKPM_SCAN_FLAG_LOW_CONTENTION;
-
-    size_t r_off = 0;
-    while (r_off < nranges && out->count < MAX_CANDIDATES) {
-        uint32_t chunk_r = (uint32_t)(nranges - r_off);
-        if (chunk_r > HMKPM_MAX_SCAN_RANGES) chunk_r = HMKPM_MAX_SCAN_RANGES;
-
-        uint32_t resume_idx = 0;
-        uint64_t resume_va = 0;
-        int is_resume = 0;
-
-        while (out->count < MAX_CANDIDATES) {
-            uint32_t rem_cap = (uint32_t)(MAX_CANDIDATES - out->count);
-            size_t hdr_sz = sizeof(struct hmkpm_scan_hdr);
-            size_t rng_sz = (size_t)chunk_r * sizeof(struct hmkpm_scan_range);
-            size_t match_sz = (size_t)rem_cap * sizeof(struct hmkpm_scan_val_match);
-            size_t total_len = hdr_sz + rng_sz + match_sz;
-
-            unsigned char *pkt = malloc(total_len);
-            if (!pkt) return -1;
-
-            struct hmkpm_scan_hdr *hdr = (struct hmkpm_scan_hdr *)pkt;
-            memset(hdr, 0, hdr_sz);
-            hdr->pid = (int32_t)pid;
-            hdr->type = ktype;
-            hdr->op = HMKPM_SCAN_OP_EXACT;
-            hdr->align = 1;
-            hdr->flags = (uint8_t)(base_flags | (is_resume ? HMKPM_SCAN_FLAG_RESUME : 0U));
-            hdr->range_count = chunk_r;
-            hdr->max_matches = rem_cap;
-            if (is_resume) {
-                hdr->resume_range_idx = resume_idx;
-                hdr->resume_va = resume_va;
-            }
-            hdr->criteria.exact.val = exact_u64;
-
-            memcpy(pkt + hdr_sz, ranges + r_off, rng_sz);
-
-            long ret = kpm_raw_syscall(HMKPM_MAGIC_SCAN_KERNEL, pkt, total_len);
-            if (ret != 0) {
-                free(pkt);
-                return -1;
-            }
-
-            size_t stored = (size_t)hdr->matches_found;
-            if (stored > rem_cap) stored = rem_cap;
-            uint32_t status = hdr->scan_status;
-            uint32_t next_idx = hdr->resume_range_idx;
-            uint64_t next_va = hdr->resume_va;
-
-            if (stored > 0) {
-                const struct hmkpm_scan_val_match *m =
-                    (const struct hmkpm_scan_val_match *)(pkt + hdr_sz + rng_sz);
-                size_t need_cap = out->count + stored;
-                if (need_cap > out->capacity) {
-                    size_t new_cap = out->capacity ? out->capacity * 2 : 4096;
-                    while (new_cap < need_cap) new_cap *= 2;
-                    Candidate *tmp = realloc(out->items, sizeof(Candidate) * new_cap);
-                    if (!tmp) {
-                        free(pkt);
-                        return -1;
-                    }
-                    out->items = tmp;
-                    out->capacity = new_cap;
-                }
-                for (size_t i = 0; i < stored; i++) {
-                    Candidate *c = &out->items[out->count++];
-                    c->addr = m[i].va;
-                    c->type = type;
-                    memset(c->last_value, 0, sizeof(c->last_value));
-                    memcpy(c->last_value, &m[i].value, vsz);
-                }
-            }
-
-            free(pkt);
-
-            if (out->count >= MAX_CANDIDATES) {
-                *out_capped = 1;
-                return 0;
-            }
-            if (status != HMKPM_SCAN_STATUS_TRUNCATED || next_idx >= chunk_r) {
-                break;
-            }
-            is_resume = 1;
-            resume_idx = next_idx;
-            resume_va = next_va;
-        }
-
-        r_off += chunk_r;
-    }
-
-    return 0;
-}
-
 int scan_first_ex(int pid, const ValueType *types, size_t ntypes,
                   uint32_t region_mask, const unsigned char values[][16], ScanResult *out) {
-    if (ntypes == 0 || !kpm_is_available()) return -1;
+    if (ntypes == 0) return -1;
 
     MemMap map;
     if (mem_map_load(pid, &map) != 0) return -1;
@@ -837,147 +791,57 @@ int scan_first_ex(int pid, const ValueType *types, size_t ntypes,
     out->capacity = 0;
     out->type = types[0];
 
-    int kpm_capped = 0;
-    ValueType fallback_types[16];
-    unsigned char fallback_vals[16][16];
-    size_t nfallback = 0;
-
-    if (kpm_has_feature(HMKPM_FEATURE_SCAN_KERNEL)) {
-        struct hmkpm_scan_range *ranges = NULL;
-        size_t nranges = collect_scan_ranges(&map, region_mask, &ranges);
-
-        int kernel_ok = 1;
-        for (size_t i = 0; i < ntypes; i++) {
-            uint8_t ktype = 0;
-            if (value_type_to_kpm_scan_type(types[i], &ktype)) {
-                if (nranges > 0 &&
-                    try_kpm_scan_single(pid, ranges, nranges, types[i], values[i], out, &kpm_capped) != 0) {
-                    kernel_ok = 0;
-                    break;
-                }
-            } else {
-                fallback_types[nfallback] = types[i];
-                memcpy(fallback_vals[nfallback], values[i], 16);
-                nfallback++;
-            }
-        }
-        free(ranges);
-
-        if (!kernel_ok) {
-            scan_result_free(out);
-            nfallback = ntypes;
-            for (size_t i = 0; i < ntypes; i++) {
-                fallback_types[i] = types[i];
-                memcpy(fallback_vals[i], values[i], 16);
-            }
-            kpm_capped = 0;
-        } else if (nfallback == 0 || kpm_capped) {
-            mem_map_free(&map);
-            if (out->count > 1) {
-                qsort(out->items, out->count, sizeof(Candidate), cmp_candidate_addr);
-            }
-            return kpm_capped ? 1 : 0;
-        }
-    } else {
-        nfallback = ntypes;
-        for (size_t i = 0; i < ntypes; i++) {
-            fallback_types[i] = types[i];
-            memcpy(fallback_vals[i], values[i], 16);
-        }
-    }
-
     size_t max_vsz = 1;
-    for (size_t i = 0; i < nfallback; i++) {
-        size_t sz = value_type_size(fallback_types[i]);
+    for (size_t i = 0; i < ntypes; i++) {
+        size_t sz = value_type_size(types[i]);
         if (sz > max_vsz) max_vsz = sz;
     }
 
-    // Dung KPM ENUM_REGIONS de chi quet cac trang vat ly dang hien dien (PGD->PTE), bo /proc/pid/pagemap
-    struct hmkpm_region_entry *res_regs = NULL;
-    size_t n_res = 0;
-    uint32_t enum_flags = (region_mask == REG_DEFAULT) ? HMKPM_ENUM_FLAG_WRITABLE_ONLY : 0U;
-    int have_res = (kpm_enum_regions((pid_t)pid, 0, 0, enum_flags, &res_regs, &n_res) == 0);
-
+    // Chia cac vung nho thanh cac lat cat toi da 4 MB de chia deu tai cho nhieu luong
     ScanTask *tasks = NULL;
     size_t ntasks = 0, cap_tasks = 0;
     for (size_t i = 0; i < map.count; i++) {
         const MemRegion *r = &map.regions[i];
         if (!should_scan_region_mask(r, region_mask)) continue;
-
-        if (have_res) {
-            if (n_res == 0) continue;
-            size_t ri = kpm_resident_lower_bound(res_regs, n_res, r->start);
-            while (ri < n_res && res_regs[ri].start_va < r->end) {
-                uint64_t rs = res_regs[ri].start_va;
-                uint64_t re = rs + res_regs[ri].size;
-                if (rs < r->start) rs = r->start;
-                if (re > r->end) re = r->end;
-                uint64_t pos = rs;
-                while (pos < re) {
-                    uint64_t next = pos + SCAN_SLICE_BYTES;
-                    if (next < pos || next > re) next = re;
-                    if (ntasks == cap_tasks) {
-                        size_t newcap = cap_tasks ? cap_tasks * 2 : 128;
-                        ScanTask *tmp = realloc(tasks, sizeof(ScanTask) * newcap);
-                        if (!tmp) {
-                            free(tasks); free(res_regs); mem_map_free(&map); scan_result_free(out);
-                            return -1;
-                        }
-                        tasks = tmp;
-                        cap_tasks = newcap;
-                    }
-                    tasks[ntasks].start = pos;
-                    tasks[ntasks].scan_end = next;
-                    tasks[ntasks].region_end = re;
-                    ntasks++;
-                    pos = next;
+        uint64_t pos = r->start;
+        while (pos < r->end) {
+            uint64_t next = pos + SCAN_SLICE_BYTES;
+            if (next < pos || next > r->end) next = r->end;
+            if (ntasks == cap_tasks) {
+                size_t newcap = cap_tasks ? cap_tasks * 2 : 128;
+                ScanTask *tmp = realloc(tasks, sizeof(ScanTask) * newcap);
+                if (!tmp) {
+                    free(tasks);
+                    mem_map_free(&map);
+                    return -1;
                 }
-                ri++;
+                tasks = tmp;
+                cap_tasks = newcap;
             }
-        } else {
-            uint64_t pos = r->start;
-            while (pos < r->end) {
-                uint64_t next = pos + SCAN_SLICE_BYTES;
-                if (next < pos || next > r->end) next = r->end;
-                if (ntasks == cap_tasks) {
-                    size_t newcap = cap_tasks ? cap_tasks * 2 : 128;
-                    ScanTask *tmp = realloc(tasks, sizeof(ScanTask) * newcap);
-                    if (!tmp) {
-                        free(tasks); mem_map_free(&map); scan_result_free(out);
-                        return -1;
-                    }
-                    tasks = tmp;
-                    cap_tasks = newcap;
-                }
-                tasks[ntasks].start = pos;
-                tasks[ntasks].scan_end = next;
-                tasks[ntasks].region_end = r->end;
-                ntasks++;
-                pos = next;
-            }
+            tasks[ntasks].start = pos;
+            tasks[ntasks].scan_end = next;
+            tasks[ntasks].region_end = r->end;
+            ntasks++;
+            pos = next;
         }
     }
-
-    free(res_regs);
 
     if (ntasks == 0) {
         free(tasks);
         mem_map_free(&map);
-        if (out->count > 1) qsort(out->items, out->count, sizeof(Candidate), cmp_candidate_addr);
-        return kpm_capped ? 1 : 0;
+        return 0;
     }
 
     ScanFirstShared shared;
     memset(&shared, 0, sizeof(shared));
     shared.pid = pid;
-    shared.types = fallback_types;
-    shared.ntypes = nfallback;
+    shared.types = types;
+    shared.ntypes = ntypes;
     shared.max_vsz = max_vsz;
-    shared.values = fallback_vals;
+    shared.values = values;
     shared.tasks = tasks;
     shared.ntasks = ntasks;
-    shared.global_found = out->count;
-    shared.global_capped = kpm_capped;
+    shared.have_pm = (pagemap_open(&shared.pm, (pid_t)pid) == 0);
 
     int nthreads = scanner_choose_threads(ntasks);
     ScanFirstWorker workers[MAX_SCAN_THREADS];
@@ -1004,34 +868,30 @@ int scan_first_ex(int pid, const ValueType *types, size_t ntypes,
         }
     }
 
+    if (shared.have_pm) pagemap_close(&shared.pm);
     free(tasks);
     mem_map_free(&map);
 
-    size_t extra_total = 0;
+    size_t total = 0;
     int any_alloc_fail = 0;
     for (int t = 0; t < nthreads; t++) {
         if (workers[t].alloc_failed) any_alloc_fail = 1;
-        extra_total += workers[t].res.count;
+        total += workers[t].res.count;
     }
-
-    size_t base_count = out->count;
-    size_t total = base_count + extra_total;
     int capped = shared.global_capped;
     if (total > MAX_CANDIDATES) {
         total = MAX_CANDIDATES;
         capped = 1;
     }
 
-    if (total > base_count) {
-        Candidate *tmp = realloc(out->items, sizeof(Candidate) * total);
-        if (!tmp) {
+    if (total > 0) {
+        out->items = malloc(sizeof(Candidate) * total);
+        if (!out->items) {
             for (int t = 0; t < nthreads; t++) scan_result_free(&workers[t].res);
-            scan_result_free(out);
             return -1;
         }
-        out->items = tmp;
         out->capacity = total;
-        size_t dst_off = base_count;
+        size_t dst_off = 0;
         for (int t = 0; t < nthreads && dst_off < total; t++) {
             size_t take = workers[t].res.count;
             if (take > total - dst_off) take = total - dst_off;
@@ -1041,10 +901,9 @@ int scan_first_ex(int pid, const ValueType *types, size_t ntypes,
             }
         }
         out->count = dst_off;
-    }
-
-    if (out->count > 1) {
-        qsort(out->items, out->count, sizeof(Candidate), cmp_candidate_addr);
+        if (out->count > 1) {
+            qsort(out->items, out->count, sizeof(Candidate), cmp_candidate_addr);
+        }
     }
 
     for (int t = 0; t < nthreads; t++) {
@@ -1158,160 +1017,6 @@ static void *scan_next_worker_fn(void *arg) {
     return NULL;
 }
 
-static int kpm_refine_append_slice(int pid, ValueType type, CompareType cmp,
-                                   const unsigned char *exact_val,
-                                   const Candidate *in_items, size_t nitems,
-                                   ScanResult *out) {
-    if (nitems == 0) return 0;
-    uint8_t ktype = 0;
-    if (!value_type_to_kpm_scan_type(type, &ktype)) return -1;
-    if (!kpm_has_feature(HMKPM_FEATURE_SCAN_REFINE)) return -1;
-
-    uint8_t rop = 0;
-    switch (cmp) {
-        case CMP_EXACT:     rop = HMKPM_REFINE_OP_EXACT;     break;
-        case CMP_CHANGED:   rop = HMKPM_REFINE_OP_CHANGED;   break;
-        case CMP_UNCHANGED: rop = HMKPM_REFINE_OP_UNCHANGED; break;
-        case CMP_INCREASED: rop = HMKPM_REFINE_OP_INCREASED; break;
-        case CMP_DECREASED: rop = HMKPM_REFINE_OP_DECREASED; break;
-        default: return -1;
-    }
-
-    size_t vsz = value_type_size(type);
-    size_t off = 0;
-    while (off < nitems && out->count < MAX_CANDIDATES) {
-        size_t chunk = nitems - off;
-        if (chunk > HMKPM_MAX_REFINE_COUNT) chunk = HMKPM_MAX_REFINE_COUNT;
-
-        size_t hdr_sz = sizeof(struct hmkpm_refine_hdr);
-        size_t items_sz = chunk * sizeof(struct hmkpm_scan_val_match);
-        size_t total_len = hdr_sz + items_sz;
-        unsigned char *pkt = malloc(total_len);
-        if (!pkt) return -1;
-
-        struct hmkpm_refine_hdr *hdr = (struct hmkpm_refine_hdr *)pkt;
-        memset(hdr, 0, hdr_sz);
-        hdr->pid = (int32_t)pid;
-        hdr->type = ktype;
-        hdr->op = rop;
-        hdr->flags = HMKPM_REFINE_FLAG_WITH_VALUES;
-        hdr->count = (uint32_t)chunk;
-        size_t rem_cap = MAX_CANDIDATES - out->count;
-        hdr->max_matches = (uint32_t)(chunk < rem_cap ? chunk : rem_cap);
-        if (cmp == CMP_EXACT && exact_val) {
-            hdr->criteria.exact.val = pack_scalar_u64(type, exact_val);
-        }
-
-        struct hmkpm_scan_val_match *items = (struct hmkpm_scan_val_match *)(pkt + hdr_sz);
-        for (size_t i = 0; i < chunk; i++) {
-            items[i].va = in_items[off + i].addr;
-            uint64_t pv = 0;
-            memcpy(&pv, in_items[off + i].last_value, vsz <= 8 ? vsz : 8);
-            items[i].value = pv;
-        }
-
-        long ret = kpm_raw_syscall(HMKPM_MAGIC_SCAN_REFINE, pkt, total_len);
-        if (ret != 0) {
-            free(pkt);
-            return -1;
-        }
-
-        size_t kept = (size_t)hdr->matches_found;
-        if (kept > hdr->max_matches) kept = hdr->max_matches;
-        if (kept > 0) {
-            size_t need = out->count + kept;
-            if (need > out->capacity) {
-                size_t newcap = out->capacity ? out->capacity * 2 : need;
-                while (newcap < need) newcap *= 2;
-                Candidate *tmp = realloc(out->items, sizeof(Candidate) * newcap);
-                if (!tmp) {
-                    free(pkt);
-                    return -1;
-                }
-                out->items = tmp;
-                out->capacity = newcap;
-            }
-            for (size_t i = 0; i < kept; i++) {
-                Candidate *c = &out->items[out->count++];
-                c->addr = items[i].va;
-                c->type = type;
-                memset(c->last_value, 0, sizeof(c->last_value));
-                memcpy(c->last_value, &items[i].value, vsz <= 8 ? vsz : 8);
-            }
-        }
-
-        free(pkt);
-        off += chunk;
-    }
-
-    return 0;
-}
-
-static int try_kpm_scan_refine_all(int pid, const ScanResult *prev, CompareType cmp,
-                                   const unsigned char *exact_val, const char *exact_str,
-                                   int uniform, ScanResult *out) {
-    if (prev->count == 0) return 0;
-    if (!kpm_has_feature(HMKPM_FEATURE_SCAN_REFINE)) return -1;
-
-    if (uniform) {
-        if (kpm_refine_append_slice(pid, prev->type, cmp, exact_val, prev->items, prev->count, out) != 0) {
-            scan_result_free(out);
-            return -1;
-        }
-        return 0;
-    }
-
-    uint8_t dummy_k = 0;
-    int seen_type[16];
-    memset(seen_type, 0, sizeof(seen_type));
-    for (size_t i = 0; i < prev->count; i++) {
-        ValueType t = prev->items[i].type;
-        if ((int)t < 0 || (int)t >= 16 || !value_type_to_kpm_scan_type(t, &dummy_k)) {
-            return -1;
-        }
-        seen_type[(int)t] = 1;
-    }
-
-    for (int ti = 0; ti < 16; ti++) {
-        if (!seen_type[ti]) continue;
-        ValueType bt = (ValueType)ti;
-        unsigned char parsed_val[16];
-        const unsigned char *tval = exact_val;
-        if (cmp == CMP_EXACT && exact_str != NULL) {
-            parse_value(bt, exact_str, parsed_val);
-            tval = parsed_val;
-        }
-
-        size_t bcnt = 0;
-        for (size_t i = 0; i < prev->count; i++) {
-            if (prev->items[i].type == bt) bcnt++;
-        }
-        if (bcnt == 0) continue;
-
-        Candidate *bucket = malloc(sizeof(Candidate) * bcnt);
-        if (!bucket) {
-            scan_result_free(out);
-            return -1;
-        }
-        size_t bi = 0;
-        for (size_t i = 0; i < prev->count; i++) {
-            if (prev->items[i].type == bt) bucket[bi++] = prev->items[i];
-        }
-
-        int rc = kpm_refine_append_slice(pid, bt, cmp, tval, bucket, bcnt, out);
-        free(bucket);
-        if (rc != 0) {
-            scan_result_free(out);
-            return -1;
-        }
-    }
-
-    if (out->count > 1) {
-        qsort(out->items, out->count, sizeof(Candidate), cmp_candidate_addr);
-    }
-    return 0;
-}
-
 static int scan_next_parallel_impl(int pid, const ScanResult *prev, CompareType cmp,
                                    const unsigned char *value, const char *exact_str,
                                    ScanResult *out) {
@@ -1327,10 +1032,6 @@ static int scan_next_parallel_impl(int pid, const ScanResult *prev, CompareType 
         if (prev->items[i].type != prev->type) { uniform = 0; break; }
     }
 
-    if (try_kpm_scan_refine_all(pid, prev, cmp, value, exact_str, uniform, out) == 0) {
-        return 0;
-    }
-
     int per_type_exact = (!uniform && cmp == CMP_EXACT && exact_str != NULL);
     unsigned char parsed_targets[16][16];
     memset(parsed_targets, 0, sizeof(parsed_targets));
@@ -1340,8 +1041,12 @@ static int scan_next_parallel_impl(int pid, const ScanResult *prev, CompareType 
         }
     }
 
-    if (!kpm_is_available()) return -1;
     int fallback_fd = -1;
+    {
+        char path[64];
+        snprintf(path, sizeof(path), "/proc/%d/mem", pid);
+        fallback_fd = open(path, O_RDONLY);
+    }
 
     int nthreads = (count >= NEXT_MT_THRESHOLD) ? scanner_choose_threads(count / 1024) : 1;
     ScanNextWorker workers[MAX_SCAN_THREADS];
@@ -1419,7 +1124,6 @@ static int scan_next_parallel_impl(int pid, const ScanResult *prev, CompareType 
 
 int scan_next_str(int pid, const ScanResult *prev, CompareType cmp,
                   const char *exact_str, ScanResult *out) {
-    if (!kpm_is_available()) return -1;
     if (cmp != CMP_EXACT || !exact_str) {
         return scan_next_parallel_impl(pid, prev, cmp, NULL, NULL, out);
     }
@@ -1495,7 +1199,6 @@ static void clear_range_bits(uint8_t *bits, size_t s0, size_t s1) {
 static void read_range_resilient(int pid, int fallback_fd, uint64_t addr,
                                  unsigned char *dst, size_t len,
                                  uint8_t *page_ok, size_t npages) {
-    (void)fallback_fd;
     memset(page_ok, 1, npages);
     ssize_t got = mem_read_pvm((pid_t)pid, addr, dst, len);
     if (got == (ssize_t)len) return;
@@ -1505,6 +1208,9 @@ static void read_range_resilient(int pid, int fallback_fd, uint64_t addr,
         size_t page_rem = 4096 - (size_t)((addr + off) & 4095ULL);
         size_t step = (len - off) < page_rem ? (len - off) : page_rem;
         ssize_t pg = mem_read_pvm((pid_t)pid, addr + off, dst + off, step);
+        if (pg != (ssize_t)step && fallback_fd >= 0) {
+            pg = mem_read(fallback_fd, addr + off, dst + off, step);
+        }
         if (pg != (ssize_t)step) {
             memset(dst + off, 0, step);
             size_t pidx = off / 4096;
@@ -1583,7 +1289,6 @@ static void *snap_capture_worker_fn(void *arg) {
 }
 
 int scan_unknown_regions(int pid, ValueType type, uint32_t region_mask, Snapshot *out) {
-    if (!kpm_is_available()) return -1;
     MemMap map;
     if (mem_map_load(pid, &map) != 0) return -1;
 
@@ -1598,10 +1303,14 @@ int scan_unknown_regions(int pid, ValueType type, uint32_t region_mask, Snapshot
     const uint64_t MAX_SNAPSHOT_BYTES = 320ULL * 1024 * 1024;
     uint64_t total_planned = 0;
 
-    // Dung KPM ENUM_REGIONS de chi chup cac dai trang vat ly dang hien dien (PGD->PTE), khong mo /proc/pid/pagemap
-    struct hmkpm_region_entry *res_regs = NULL;
-    size_t n_res = 0;
-    int have_res = (kpm_enum_regions((pid_t)pid, 0, 0, HMKPM_ENUM_FLAG_WRITABLE_ONLY, &res_regs, &n_res) == 0);
+    uint64_t *pm_scratch = malloc((size_t)PAGEMAP_BATCH_PAGES * 8);
+    if (!pm_scratch) {
+        mem_map_free(&map);
+        return -1;
+    }
+
+    PageMapCtx pm;
+    int have_pm = (pagemap_open(&pm, (pid_t)pid) == 0);
 
     // Giai doan 1: thu thap danh sach run uu tien (native/anon/bss/data truoc), chia lat cat <= 4 MB
     for (int pass = 0; pass < 2 && total_planned < MAX_SNAPSHOT_BYTES; pass++) {
@@ -1615,36 +1324,41 @@ int scan_unknown_regions(int pid, ValueType type, uint32_t region_mask, Snapshot
             if (pass == 0 && !is_high_prio) continue;
             if (pass == 1 && is_high_prio) continue;
 
+            uint64_t *pages = NULL;
+            long npages = -1;
+            if (have_pm) npages = pagemap_present_pages(&pm, r->start, r->end, pm_scratch, &pages);
+
             typedef struct { uint64_t s, e; } Run;
             Run *runs = NULL;
             size_t nruns = 0, cap_runs = 0;
-            if (have_res) {
-                size_t ri = kpm_resident_lower_bound(res_regs, n_res, r->start);
-                while (ri < n_res && res_regs[ri].start_va < r->end) {
-                    uint64_t rs = res_regs[ri].start_va;
-                    uint64_t re = rs + res_regs[ri].size;
-                    if (rs < r->start) rs = r->start;
-                    if (re > r->end) re = r->end;
-                    if (re > rs) {
+            if (have_pm && npages > 0) {
+                uint64_t run_first = pages[0];
+                uint64_t prev = pages[0];
+                for (long k = 0; k <= npages; k++) {
+                    uint64_t cur = (k == npages) ? (prev + 1) : pages[k];
+                    if (k == npages || cur != prev + 1) {
                         if (nruns == cap_runs) {
                             cap_runs = cap_runs ? cap_runs * 2 : 16;
                             Run *tmp_runs = realloc(runs, sizeof(Run) * cap_runs);
                             if (!tmp_runs) break;
                             runs = tmp_runs;
                         }
-                        runs[nruns].s = rs;
-                        runs[nruns].e = re;
+                        runs[nruns].s = run_first * 4096ULL;
+                        runs[nruns].e = (prev + 1) * 4096ULL;
+                        if (runs[nruns].e > r->end) runs[nruns].e = r->end;
                         nruns++;
+                        run_first = cur;
                     }
-                    ri++;
+                    prev = cur;
                 }
-            } else {
+            } else if (!have_pm) {
                 runs = malloc(sizeof(Run));
                 if (runs) {
                     nruns = 1; cap_runs = 1;
                     runs[0].s = r->start; runs[0].e = r->end;
                 }
             }
+            free(pages);
 
             for (size_t k = 0; k < nruns && total_planned < MAX_SNAPSHOT_BYTES; k++) {
                 uint64_t pos = runs[k].s;
@@ -1678,7 +1392,8 @@ int scan_unknown_regions(int pid, ValueType type, uint32_t region_mask, Snapshot
         }
     }
 
-    free(res_regs);
+    if (have_pm) pagemap_close(&pm);
+    free(pm_scratch);
     mem_map_free(&map);
 
     if (out->count == 0) return 0;
@@ -1691,6 +1406,11 @@ int scan_unknown_regions(int pid, ValueType type, uint32_t region_mask, Snapshot
     }
 
     int fallback_fd = -1;
+    {
+        char mpath[64];
+        snprintf(mpath, sizeof(mpath), "/proc/%d/mem", pid);
+        fallback_fd = open(mpath, O_RDONLY);
+    }
 
     SnapCaptureShared shared;
     shared.pid = pid;
@@ -1913,10 +1633,14 @@ static void *snap_filter_worker_fn(void *arg) {
 int scan_unknown_next_filter(int pid, Snapshot *snap, CompareType cmp,
                              const unsigned char *exact_val,
                              ScanResult *out_res, size_t *out_remaining) {
-    if (!kpm_is_available()) return -1;
     size_t vsz = value_type_size(snap->type);
 
     int fallback_fd = -1;
+    {
+        char mpath[64];
+        snprintf(mpath, sizeof(mpath), "/proc/%d/mem", pid);
+        fallback_fd = open(mpath, O_RDONLY);
+    }
 
     SnapFilterShared shared;
     shared.pid = pid;

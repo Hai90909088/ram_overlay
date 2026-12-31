@@ -187,10 +187,6 @@ int freeze_status(int pid, int *out_pid) {
 }
 
 int freeze_start(int pid) {
-    if (!kpm_can_write()) {
-        fprintf(stderr, "Chua nap hmkpm.kpm hoac KPM chi doc (lockless)\n");
-        return -1;
-    }
     int existing;
     if (freeze_status(pid, &existing) == 0) {
         fprintf(stderr, "Freeze da dang chay (pid nen=%d) -- 'freeze stop' truoc\n", existing);
@@ -226,10 +222,6 @@ int freeze_start(int pid) {
 
     FreezeList list;
     memset(&list, 0, sizeof(list));
-    uint64_t *b_addrs = NULL;
-    size_t *b_lens = NULL;
-    unsigned char *b_vals = NULL;
-    size_t b_cap = 0;
     int tick = 0;
 
     while (1) {
@@ -238,7 +230,6 @@ int freeze_start(int pid) {
             snprintf(proc_alive, sizeof(proc_alive), "/proc/%d", pid);
             if (access(proc_alive, F_OK) != 0) {
                 remove(pf_path);
-                free(b_addrs); free(b_lens); free(b_vals);
                 freeze_list_free(&list);
                 _exit(0);
             }
@@ -246,43 +237,14 @@ int freeze_start(int pid) {
             if (freeze_list_load(list_path, &fresh) == 0) {
                 freeze_list_free(&list);
                 list = fresh;
-                if (list.count > b_cap) {
-                    size_t new_cap = list.count;
-                    uint64_t *na = malloc(sizeof(uint64_t) * new_cap);
-                    size_t *nl = malloc(sizeof(size_t) * new_cap);
-                    unsigned char *nv = malloc(16 * new_cap);
-                    if (na && nl && nv) {
-                        free(b_addrs); free(b_lens); free(b_vals);
-                        b_addrs = na; b_lens = nl; b_vals = nv;
-                        b_cap = new_cap;
-                    } else {
-                        free(na); free(nl); free(nv);
-                    }
-                }
-                if (b_addrs && b_lens && b_vals) {
-                    for (size_t i = 0; i < list.count; i++) {
-                        size_t sz = value_type_size(list.items[i].type);
-                        if (sz > 16) sz = 16;
-                        b_addrs[i] = list.items[i].addr;
-                        b_lens[i] = sz;
-                        memset(b_vals + i * 16, 0, 16);
-                        memcpy(b_vals + i * 16, list.items[i].value, sz);
-                    }
-                }
             }
             // Neu load loi (vd file dang duoc ghi dung luc doc) -- giu
             // nguyen danh sach cu, thu lai o vong sau.
         }
 
-        if (list.count > 0) {
-            if (b_addrs && b_lens && b_vals && b_cap >= list.count) {
-                mem_write_batch((pid_t)pid, b_addrs, b_lens, b_vals, NULL, list.count);
-            } else {
-                for (size_t i = 0; i < list.count; i++) {
-                    size_t sz = value_type_size(list.items[i].type);
-                    mem_write_pvm((pid_t)pid, list.items[i].addr, list.items[i].value, sz);
-                }
-            }
+        for (size_t i = 0; i < list.count; i++) {
+            size_t sz = value_type_size(list.items[i].type);
+            mem_write_pvm((pid_t)pid, list.items[i].addr, list.items[i].value, sz);
         }
 
         sleep_ms(TICK_MS);

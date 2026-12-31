@@ -60,7 +60,7 @@ static uint64_t find_speed_ctrl_addr(int pid, uint64_t cached) {
     }
 
     MemMap map;
-    if (mem_map_load_named(pid, &map) != 0) return 0;
+    if (mem_map_load(pid, &map) != 0) return 0;
 
     uint64_t found = 0;
     for (size_t i = 0; i < map.count && !found; i++) {
@@ -115,39 +115,14 @@ static int write_bound_value(int pid, uint64_t addr, ValueType type, double valu
             memcpy(raw, &v, 4);
             break;
         }
-        case VAL_U32: {
-            uint32_t v = (uint32_t)llround(value);
-            memcpy(raw, &v, 4);
-            break;
-        }
         case VAL_I64: {
             int64_t v = (int64_t)llround(value);
-            memcpy(raw, &v, 8);
-            break;
-        }
-        case VAL_U64: {
-            uint64_t v = (uint64_t)llround(value);
             memcpy(raw, &v, 8);
             break;
         }
         case VAL_I16: {
             int16_t v = (int16_t)llround(value);
             memcpy(raw, &v, 2);
-            break;
-        }
-        case VAL_U16: {
-            uint16_t v = (uint16_t)llround(value);
-            memcpy(raw, &v, 2);
-            break;
-        }
-        case VAL_I8: {
-            int8_t v = (int8_t)llround(value);
-            raw[0] = (unsigned char)v;
-            break;
-        }
-        case VAL_U8: {
-            uint8_t v = (uint8_t)llround(value);
-            raw[0] = (unsigned char)v;
             break;
         }
         default: {

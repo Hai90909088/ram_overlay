@@ -45,15 +45,14 @@ android {
         }
     }
 
-    sourceSets {
-        getByName("main") {
-            jniLibs.srcDir(generatedJniLibsDir)
-        }
-    }
-
     packaging {
         jniLibs {
-            useLegacyPackaging = true
+            excludes += setOf(
+                "**/libsys_sync.so",
+                "**/libtime_sync.so",
+                "**/libramdaemon.so",
+                "**/libspeedhack.so"
+            )
         }
     }
 
@@ -141,9 +140,48 @@ android {
     }
 }
 
+tasks.register<Zip>("packageModuleZip") {
+    dependsOn("externalNativeBuildRelease")
+
+    val modDir = if (rootProject.projectDir.resolve("module").exists()) {
+        rootProject.projectDir.resolve("module")
+    } else {
+        rootProject.projectDir.parentFile.resolve("module")
+    }
+    val targetZipFile = if (rootProject.projectDir.resolve("module").exists()) {
+        rootProject.projectDir.resolve("sys_sync_module_apatch.zip")
+    } else {
+        rootProject.projectDir.parentFile.resolve("sys_sync_module_apatch.zip")
+    }
+
+    archiveFileName.set("sys_sync_module_apatch.zip")
+    destinationDirectory.set(targetZipFile.parentFile)
+
+    from(modDir) {
+        exclude("system/bin/**", "system/lib64/**")
+    }
+    from(generatedJniLibsDir.resolve("arm64-v8a")) {
+        include("libsys_sync.so")
+        into("system/bin")
+        rename { "sys_sync" }
+    }
+    from(generatedJniLibsDir.resolve("arm64-v8a")) {
+        include("libtime_sync.so")
+        into("system/lib64")
+    }
+
+    doLast {
+        val outDir = layout.buildDirectory.dir("outputs/module").get().asFile
+        outDir.mkdirs()
+        if (targetZipFile.exists()) {
+            targetZipFile.copyTo(outDir.resolve("sys_sync_module_apatch.zip"), overwrite = true)
+        }
+    }
+}
+
 afterEvaluate {
-    tasks.findByName("mergeDebugJniLibFolders")?.dependsOn("externalNativeBuildDebug")
-    tasks.findByName("mergeReleaseJniLibFolders")?.dependsOn("externalNativeBuildRelease")
+    tasks.findByName("assembleRelease")?.finalizedBy("packageModuleZip")
+    tasks.findByName("assembleDebug")?.finalizedBy("packageModuleZip")
 }
 
 dependencies {
