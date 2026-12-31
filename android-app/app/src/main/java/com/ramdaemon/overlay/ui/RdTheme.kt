@@ -2,6 +2,7 @@ package com.ramdaemon.overlay.ui
 
 import android.graphics.drawable.Drawable
 import android.util.LruCache
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -33,8 +35,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -262,12 +268,38 @@ fun RdCompactCheckboxRow(
 }
 
 @Composable
+fun RdCheckMark(
+    color: Color = RdColors.BgDark,
+    strokeWidth: Dp = 2.dp,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val path = Path().apply {
+            moveTo(w * 0.20f, h * 0.52f)
+            lineTo(w * 0.42f, h * 0.74f)
+            lineTo(w * 0.80f, h * 0.28f)
+        }
+        drawPath(
+            path = path,
+            color = color,
+            style = Stroke(
+                width = strokeWidth.toPx(),
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
+        )
+    }
+}
+
+@Composable
 fun RdCheckSquare(
     checked: Boolean,
     checkedColor: Color = RdColors.AccentCyan,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(3.dp)
+    val shape = RoundedCornerShape(3.5.dp)
     Box(
         modifier = modifier
             .size(16.dp)
@@ -281,11 +313,10 @@ fun RdCheckSquare(
         contentAlignment = Alignment.Center
     ) {
         if (checked) {
-            Text(
-                text = "✓",
+            RdCheckMark(
                 color = RdColors.BgDark,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.ExtraBold
+                strokeWidth = 2.dp,
+                modifier = Modifier.fillMaxSize()
             )
         }
     }

@@ -20,7 +20,6 @@ class MainActivity : AppCompatActivity() {
     private val uiState = MainUiState()
     private var diagLoadedForRoot: Boolean? = null
     private var diagJob: Job? = null
-    private var appPickerJob: Job? = null
     private var lastBubbleNotifyMs: Long = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,9 +50,6 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
                     },
-                    onPackageChange = { uiState.packageName = it },
-                    onPidChange = { uiState.pidText = it },
-                    onTokenChange = { uiState.tokenText = it },
                     onUseRootChange = { isChecked ->
                         uiState.useRoot = isChecked
                         if (prefs.useRoot != isChecked) {
@@ -74,24 +70,6 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
                     },
-                    onOpenAppPicker = { openUserAppPicker() },
-                    onDismissAppPicker = { uiState.showAppPicker = false },
-                    onSelectApp = { selected ->
-                        val isSubprocess = selected.processName.contains(':') && selected.pid > 0
-                        prefs.packageName = if (isSubprocess) "" else selected.packageName
-                        prefs.pid = selected.pid
-                        prefs.token = ""
-                        uiState.packageName = prefs.packageName
-                        uiState.pidText = if (selected.pid > 0) selected.pid.toString() else ""
-                        uiState.tokenText = ""
-                        uiState.showAppPicker = false
-                        saveFields()
-                        resolveAndConnectCurrent()
-                    },
-                    onAutoResolveStart = {
-                        saveFields()
-                        resolveAndConnectCurrent()
-                    },
                     onToggleOverlay = { handleToggleOverlay() }
                 )
             }
@@ -110,11 +88,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun loadSavedFields(refreshDiagnostic: Boolean = false) {
-        uiState.packageName = prefs.packageName
-        if (prefs.pid > 0) {
-            uiState.pidText = prefs.pid.toString()
-        }
-        uiState.tokenText = prefs.token
         uiState.useRoot = prefs.useRoot
         uiState.antiDetectMenu = prefs.antiDetectMenu
         uiState.bubbleSizeDp = prefs.bubbleSizeDp
@@ -123,16 +96,46 @@ class MainActivity : AppCompatActivity() {
         if (needDiag) {
             val targetUseRoot = prefs.useRoot
             diagLoadedForRoot = targetUseRoot
-            uiState.engineInfoText = "Chế độ: App UI điều khiển\nĐang kiểm tra Module Core..."
+            uiState.engineInfoText = "Đang kiểm tra Module..."
             diagJob?.cancel()
             diagJob = lifecycleScope.launch {
                 val diag = RamDaemonClient.getEnvironmentDiagnostic(this@MainActivity, targetUseRoot)
-                uiState.engineInfoText = buildString {
-                    append("Chế độ: App UI điều khiển · Lõi: Module")
-                    append("\n$diag")
-                }
+                uiState.engineInfoText = formatConciseDiagnostic(diag)
             }
         }
+    }
+
+    private fun formatConciseDiagnostic(raw: String): String {
+        val lines = raw.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val modLine = lines.firstOrNull { it.startsWith("Trạng thái Module:") }
+            ?.removePrefix("Trạng thái Module:")
+            ?.trim()
+        val engRaw = lines.firstOrNull { it.contains("Lõi:") }
+            ?.substringAfter("Lõi:")
+            ?.trim()
+        val engShort = when {
+            engRaw == null -> null
+            engRaw.contains("KERNEL", ignoreCase = true) -> "Kernel KPM"
+            engRaw.contains("ROOT", ignoreCase = true) -> "Root Daemon"
+            else -> engRaw
+        }
+        val tsLine = lines.firstOrNull { it.startsWith("TimeScale Core:") }
+            ?.removePrefix("TimeScale Core:")
+            ?.substringBefore("|")
+            ?.trim()
+
+        val out = mutableListOf<String>()
+        if (!modLine.isNullOrEmpty()) {
+            out.add("• Module: $modLine")
+        }
+        val details = buildList {
+            if (!engShort.isNullOrEmpty()) add("Lõi: $engShort")
+            if (!tsLine.isNullOrEmpty()) add("TimeScale: $tsLine")
+        }
+        if (details.isNotEmpty()) {
+            out.add("• ${details.joinToString(" · ")}")
+        }
+        return if (out.isNotEmpty()) out.joinToString("\n") else lines.take(2).joinToString("\n")
     }
 
     private fun notifyServiceBubbleSize() {
@@ -147,16 +150,10 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun saveFields() {
-        prefs.packageName = uiState.packageName.trim()
-        prefs.pid = uiState.pidText.trim().toIntOrNull() ?: 0
-        prefs.token = uiState.tokenText.trim()
+    private fun handleToggleOverlay() {
         prefs.useRoot = uiState.useRoot
         prefs.antiDetectMenu = uiState.antiDetectMenu
-    }
 
-    private fun handleToggleOverlay() {
-        saveFields()
         if (!Settings.canDrawOverlays(this)) {
             uiState.statusText = "Vui lòng cấp quyền 'Hiển thị trên ứng dụng khác' trước!"
             val intent = Intent(
@@ -169,12 +166,13 @@ class MainActivity : AppCompatActivity() {
 
         if (FloatingOverlayService.isRunning) {
             stopService(Intent(this, FloatingOverlayService::class.java))
+            uiState.statusText = "Trạng thái: Đã tắt nút nổi"
         } else {
             prefs.lastOverlayError = ""
             val intent = Intent(this, FloatingOverlayService::class.java)
             try {
                 startService(intent)
-                uiState.statusText = "Trạng thái: Đang bật nút nổi..."
+                uiState.statusText = "Trạng thái: Đã bật nút nổi (chọn app & PID trong menu)"
             } catch (e: Exception) {
                 uiState.statusText = "Không bật được nút nổi: ${e.message ?: e.javaClass.simpleName}"
             }
@@ -182,51 +180,6 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             delay(350L)
             refreshOverlayButtonState()
-        }
-    }
-
-    private fun resolveAndConnectCurrent() {
-        uiState.statusText = "Đang tự tìm PID và khởi chạy daemon nội bộ..."
-        lifecycleScope.launch {
-            val res = RamDaemonClient.autoConnectByPackageOrPid(
-                this@MainActivity,
-                prefs.packageName,
-                prefs.pid,
-                prefs.useRoot
-            )
-            if (res.pid > 0) {
-                prefs.pid = res.pid
-                uiState.pidText = res.pid.toString()
-            } else if (!res.ok) {
-                prefs.pid = 0
-                prefs.token = ""
-                uiState.pidText = ""
-                uiState.tokenText = ""
-            }
-            if (res.token.isNotBlank()) {
-                prefs.token = res.token
-                uiState.tokenText = res.token
-            }
-            uiState.statusText = res.log
-            loadSavedFields(refreshDiagnostic = true)
-        }
-    }
-
-    private fun openUserAppPicker() {
-        uiState.showAppPicker = true
-        uiState.pickerInfoText = "Đang quét ứng dụng đang chạy..."
-        appPickerJob?.cancel()
-        appPickerJob = lifecycleScope.launch {
-            val apps = UserAppHelper.loadRunningApps(
-                this@MainActivity,
-                useRoot = prefs.useRoot
-            )
-            uiState.pickerApps = apps
-            uiState.pickerInfoText = if (apps.isEmpty()) {
-                "Không có ứng dụng nào đang chạy (hãy mở app/game trước)."
-            } else {
-                "Tìm thấy ${apps.size} ứng dụng đang chạy. Chạm để chọn & gắn PID."
-            }
         }
     }
 

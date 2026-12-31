@@ -227,11 +227,13 @@ private fun MenuTabBar(
     currentTabIndex: Int,
     onSelectTab: (Int) -> Unit
 ) {
+    val tabShape = RoundedCornerShape(8.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 4.dp, bottom = 8.dp)
             .height(34.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         for (tab in NAV_TABS) {
@@ -241,8 +243,15 @@ private fun MenuTabBar(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
+                    .clip(tabShape)
+                    .background(if (active) RdColors.BgCardSelected else RdColors.BgCard, tabShape)
+                    .border(
+                        width = if (active) 1.2.dp else 1.dp,
+                        color = if (active) RdColors.BorderSelected else RdColors.Border,
+                        shape = tabShape
+                    )
                     .clickable { onSelectTab(tab.index) }
-                    .padding(horizontal = 2.dp),
+                    .padding(horizontal = 3.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -252,7 +261,7 @@ private fun MenuTabBar(
                     colorFilter = ColorFilter.tint(tint),
                     modifier = Modifier.size(13.dp)
                 )
-                Spacer(modifier = Modifier.width(2.dp))
+                Spacer(modifier = Modifier.width(3.dp))
                 Text(
                     text = tab.label,
                     color = tint,
@@ -315,11 +324,10 @@ private fun ProcessesTabContent(
                     .border(1.dp, RdColors.TealBorder, tealShape),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "✓",
+                RdCheckMark(
                     color = RdColors.AccentCyan,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold
+                    strokeWidth = 2.2.dp,
+                    modifier = Modifier.size(16.dp)
                 )
             }
 
