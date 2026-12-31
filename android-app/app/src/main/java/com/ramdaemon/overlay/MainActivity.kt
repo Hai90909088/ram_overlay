@@ -115,8 +115,8 @@ class MainActivity : AppCompatActivity() {
             ?.trim()
         val engShort = when {
             engRaw == null -> null
-            engRaw.contains("KERNEL", ignoreCase = true) -> "Kernel KPM"
-            engRaw.contains("ROOT", ignoreCase = true) -> "Root Daemon"
+            engRaw.contains("KERNEL", ignoreCase = true) || engRaw.contains("THUẦN KPM", ignoreCase = true) -> "Thuần KPM"
+            engRaw.contains("KPM_REQUIRED", ignoreCase = true) -> "Chờ nạp KPM"
             else -> engRaw
         }
         val tsLine = lines.firstOrNull { it.startsWith("TimeScale Core:") }

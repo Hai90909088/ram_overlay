@@ -2,7 +2,6 @@
 #include "scanner.h"
 #include "proc_maps.h"
 #include "mem_pvm.h"
-#include "mem_io.h"
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,7 +10,6 @@
 #include <inttypes.h>
 #include <fcntl.h>
 #include <pthread.h>
-#include <sys/uio.h>
 #include <unistd.h>
 
 #define MAX_CANDIDATES 500000
@@ -565,66 +563,48 @@ static void scan_buffer_for_types(const unsigned char *buf, size_t got, uint64_t
 #define SCAN_BATCH_BYTES (SCAN_CHUNK_STRIDE * RUN_BATCH_IOV)
 
 static void flush_run_batch(int pid, unsigned char *buf,
-                            struct iovec *local, struct iovec *remote,
                             const uint64_t *base_addrs, const uint64_t *scan_limits,
                             const size_t *buf_offs, const size_t *lens, size_t nbatch,
                             const ValueType *types, size_t ntypes,
                             const unsigned char values[][16],
                             ScanResult *out, int *capped,
                             size_t *global_found, int *global_capped) {
-    if (kpm_has_feature(HMKPM_FEATURE_READ_BATCH)) {
-        unsigned char *dsts[RUN_BATCH_IOV];
-        size_t got_lens[RUN_BATCH_IOV];
-        for (size_t i = 0; i < nbatch; i++) {
-            dsts[i] = buf + buf_offs[i];
-            got_lens[i] = 0;
-        }
-        if (mem_batch_read_spans((pid_t)pid, base_addrs, lens, dsts, got_lens, nbatch) == 0) {
-            for (size_t i = 0; i < nbatch && !(*capped); i++) {
-                if (global_capped && __atomic_load_n(global_capped, __ATOMIC_RELAXED)) {
-                    *capped = 1;
-                    break;
-                }
-                if (got_lens[i] > 0) {
-                    scan_buffer_for_types(dsts[i], got_lens[i], base_addrs[i], scan_limits[i],
-                                          types, ntypes, values, out, capped,
-                                          global_found, global_capped);
-                }
-            }
-            return;
-        }
+    if (!kpm_is_available()) return;
+
+    unsigned char *dsts[RUN_BATCH_IOV];
+    size_t got_lens[RUN_BATCH_IOV];
+    for (size_t i = 0; i < nbatch; i++) {
+        dsts[i] = buf + buf_offs[i];
+        got_lens[i] = 0;
     }
 
-    size_t pos = 0;
-    while (pos < nbatch && !(*capped)) {
+    if (kpm_has_feature(HMKPM_FEATURE_READ_BATCH) &&
+        mem_batch_read_spans((pid_t)pid, base_addrs, lens, dsts, got_lens, nbatch) == 0) {
+        for (size_t i = 0; i < nbatch && !(*capped); i++) {
+            if (global_capped && __atomic_load_n(global_capped, __ATOMIC_RELAXED)) {
+                *capped = 1;
+                break;
+            }
+            if (got_lens[i] > 0) {
+                scan_buffer_for_types(dsts[i], got_lens[i], base_addrs[i], scan_limits[i],
+                                      types, ntypes, values, out, capped,
+                                      global_found, global_capped);
+            }
+        }
+        return;
+    }
+
+    for (size_t i = 0; i < nbatch && !(*capped); i++) {
         if (global_capped && __atomic_load_n(global_capped, __ATOMIC_RELAXED)) {
             *capped = 1;
             break;
         }
-        int rem = (int)(nbatch - pos);
-        ssize_t n = process_vm_readv((pid_t)pid, local + pos, rem, remote + pos, rem, 0);
-        if (n > 0) {
-            size_t bytes = (size_t)n;
-            while (pos < nbatch && bytes > 0 && !(*capped)) {
-                size_t take = bytes < lens[pos] ? bytes : lens[pos];
-                scan_buffer_for_types(buf + buf_offs[pos], take, base_addrs[pos], scan_limits[pos],
-                                      types, ntypes, values, out, capped,
-                                      global_found, global_capped);
-                bytes -= take;
-                if (take < lens[pos]) {
-                    pos++; // phan con lai bi loi EFAULT -> bo qua phan loi va tiep tuc
-                    break;
-                }
-                pos++;
-            }
-            continue;
+        ssize_t got = mem_read_pvm((pid_t)pid, base_addrs[i], dsts[i], lens[i]);
+        if (got > 0) {
+            scan_buffer_for_types(dsts[i], (size_t)got, base_addrs[i], scan_limits[i],
+                                  types, ntypes, values, out, capped,
+                                  global_found, global_capped);
         }
-        if (n < 0 && errno == EINTR) continue;
-        if (n == 0 || (n < 0 && errno == EFAULT)) {
-            pos++;
-            continue;
-        }
-        break;
     }
 }
 
@@ -674,8 +654,6 @@ static void *scan_first_worker_fn(void *arg) {
         return NULL;
     }
 
-    struct iovec batch_local[RUN_BATCH_IOV];
-    struct iovec batch_remote[RUN_BATCH_IOV];
     uint64_t batch_base[RUN_BATCH_IOV];
     uint64_t batch_limit[RUN_BATCH_IOV];
     size_t batch_off[RUN_BATCH_IOV];
@@ -754,7 +732,7 @@ static void *scan_first_worker_fn(void *arg) {
                     }
                     size_t want = (size_t)(chunk_read_end - addr);
                     if (nbatch == RUN_BATCH_IOV || batch_bytes + want > SCAN_BATCH_BYTES) {
-                        flush_run_batch(s->pid, buf, batch_local, batch_remote,
+                        flush_run_batch(s->pid, buf,
                                         batch_base, batch_limit, batch_off, batch_len, nbatch,
                                         s->types, s->ntypes, s->values,
                                         &w->res, &capped, &s->global_found, &s->global_capped);
@@ -762,10 +740,6 @@ static void *scan_first_worker_fn(void *arg) {
                         batch_bytes = 0;
                         if (capped) break;
                     }
-                    batch_local[nbatch].iov_base = buf + batch_bytes;
-                    batch_local[nbatch].iov_len = want;
-                    batch_remote[nbatch].iov_base = (void *)(uintptr_t)addr;
-                    batch_remote[nbatch].iov_len = want;
                     batch_base[nbatch] = addr;
                     batch_limit[nbatch] = chunk_scan_end;
                     batch_off[nbatch] = batch_bytes;
@@ -783,7 +757,7 @@ static void *scan_first_worker_fn(void *arg) {
     }
 
     if (nbatch > 0 && !capped) {
-        flush_run_batch(s->pid, buf, batch_local, batch_remote,
+        flush_run_batch(s->pid, buf,
                         batch_base, batch_limit, batch_off, batch_len, nbatch,
                         s->types, s->ntypes, s->values,
                         &w->res, &capped, &s->global_found, &s->global_capped);
@@ -947,7 +921,7 @@ static int try_kpm_scan_first(int pid, const MemMap *map, ValueType type,
 
 int scan_first_ex(int pid, const ValueType *types, size_t ntypes,
                   uint32_t region_mask, const unsigned char values[][16], ScanResult *out) {
-    if (ntypes == 0) return -1;
+    if (ntypes == 0 || !kpm_is_available()) return -1;
 
     MemMap map;
     if (mem_map_load(pid, &map) != 0) return -1;
@@ -1292,12 +1266,8 @@ static int scan_next_parallel_impl(int pid, const ScanResult *prev, CompareType 
         }
     }
 
+    if (!kpm_is_available()) return -1;
     int fallback_fd = -1;
-    {
-        char path[64];
-        snprintf(path, sizeof(path), "/proc/%d/mem", pid);
-        fallback_fd = open(path, O_RDONLY);
-    }
 
     int nthreads = (count >= NEXT_MT_THRESHOLD) ? scanner_choose_threads(count / 1024) : 1;
     ScanNextWorker workers[MAX_SCAN_THREADS];
@@ -1375,6 +1345,7 @@ static int scan_next_parallel_impl(int pid, const ScanResult *prev, CompareType 
 
 int scan_next_str(int pid, const ScanResult *prev, CompareType cmp,
                   const char *exact_str, ScanResult *out) {
+    if (!kpm_is_available()) return -1;
     if (cmp != CMP_EXACT || !exact_str) {
         return scan_next_parallel_impl(pid, prev, cmp, NULL, NULL, out);
     }
@@ -1450,6 +1421,7 @@ static void clear_range_bits(uint8_t *bits, size_t s0, size_t s1) {
 static void read_range_resilient(int pid, int fallback_fd, uint64_t addr,
                                  unsigned char *dst, size_t len,
                                  uint8_t *page_ok, size_t npages) {
+    (void)fallback_fd;
     memset(page_ok, 1, npages);
     ssize_t got = mem_read_pvm((pid_t)pid, addr, dst, len);
     if (got == (ssize_t)len) return;
@@ -1459,9 +1431,6 @@ static void read_range_resilient(int pid, int fallback_fd, uint64_t addr,
         size_t page_rem = 4096 - (size_t)((addr + off) & 4095ULL);
         size_t step = (len - off) < page_rem ? (len - off) : page_rem;
         ssize_t pg = mem_read_pvm((pid_t)pid, addr + off, dst + off, step);
-        if (pg != (ssize_t)step && fallback_fd >= 0) {
-            pg = mem_read(fallback_fd, addr + off, dst + off, step);
-        }
         if (pg != (ssize_t)step) {
             memset(dst + off, 0, step);
             size_t pidx = off / 4096;
@@ -1540,6 +1509,7 @@ static void *snap_capture_worker_fn(void *arg) {
 }
 
 int scan_unknown_regions(int pid, ValueType type, uint32_t region_mask, Snapshot *out) {
+    if (!kpm_is_available()) return -1;
     MemMap map;
     if (mem_map_load(pid, &map) != 0) return -1;
 
@@ -1657,11 +1627,6 @@ int scan_unknown_regions(int pid, ValueType type, uint32_t region_mask, Snapshot
     }
 
     int fallback_fd = -1;
-    {
-        char mpath[64];
-        snprintf(mpath, sizeof(mpath), "/proc/%d/mem", pid);
-        fallback_fd = open(mpath, O_RDONLY);
-    }
 
     SnapCaptureShared shared;
     shared.pid = pid;
@@ -1884,14 +1849,10 @@ static void *snap_filter_worker_fn(void *arg) {
 int scan_unknown_next_filter(int pid, Snapshot *snap, CompareType cmp,
                              const unsigned char *exact_val,
                              ScanResult *out_res, size_t *out_remaining) {
+    if (!kpm_is_available()) return -1;
     size_t vsz = value_type_size(snap->type);
 
     int fallback_fd = -1;
-    {
-        char mpath[64];
-        snprintf(mpath, sizeof(mpath), "/proc/%d/mem", pid);
-        fallback_fd = open(mpath, O_RDONLY);
-    }
 
     SnapFilterShared shared;
     shared.pid = pid;

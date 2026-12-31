@@ -236,6 +236,10 @@ static void handle_command(int pid, ScanState *state, char *line, FILE *out) {
         if (ntypes == 0) { fprintf(out, "Thieu type\n"); return; }
 
         if (strcmp(tokens[2], "all") == 0) {
+            if (!kpm_is_available()) {
+                fprintf(out, "Scan loi: chua nap hmkpm.kpm trong APatch -> KPM\n");
+                return;
+            }
             long long t0 = daemon_now_ms();
             Snapshot snap;
             if (scan_unknown_regions(pid, types[0], state->region_mask, &snap) != 0) {
@@ -253,6 +257,10 @@ static void handle_command(int pid, ScanState *state, char *line, FILE *out) {
                 "  next --changed | next --increased | next --decreased | next --unchanged\n",
                 total_bytes / (1024.0 * 1024.0), rc, scanner_thread_count(), dt);
         } else {
+            if (!kpm_is_available()) {
+                fprintf(out, "Scan loi: chua nap hmkpm.kpm trong APatch -> KPM\n");
+                return;
+            }
             unsigned char values[16][16];
             for (size_t i = 0; i < ntypes; i++) {
                 parse_value(types[i], tokens[2], values[i]);
@@ -292,6 +300,10 @@ static void handle_command(int pid, ScanState *state, char *line, FILE *out) {
             have_value = 1;
         }
 
+        if (!kpm_is_available()) {
+            fprintf(out, "Loi so sanh: chua nap hmkpm.kpm trong APatch -> KPM\n");
+            return;
+        }
         if (state->kind == DSTATE_SNAPSHOT) {
             unsigned char exact_buf[16];
             if (have_value) parse_value(state->snap.type, arg, exact_buf);
@@ -319,7 +331,10 @@ static void handle_command(int pid, ScanState *state, char *line, FILE *out) {
             }
             long long t0 = daemon_now_ms();
             ScanResult res;
-            scan_next_str(pid, &state->cands, cmp, have_value ? arg : NULL, &res);
+            if (scan_next_str(pid, &state->cands, cmp, have_value ? arg : NULL, &res) != 0) {
+                fprintf(out, "Loi so sanh (yeu cau KPM)\n");
+                return;
+            }
             long long dt = daemon_now_ms() - t0;
             size_t count = res.count;
             state_set_candidates(state, &res);
@@ -352,11 +367,7 @@ static void handle_command(int pid, ScanState *state, char *line, FILE *out) {
                 lens[i] = value_type_size(sample[i].type);
             }
             if (show > 0) {
-                char mpath[64];
-                snprintf(mpath, sizeof(mpath), "/proc/%d/mem", pid);
-                int ffd = open(mpath, O_RDONLY);
-                mem_batch_read_mixed((pid_t)pid, ffd, addrs, lens, bufs, ok, show);
-                if (ffd >= 0) close(ffd);
+                mem_batch_read_mixed((pid_t)pid, -1, addrs, lens, bufs, ok, show);
             }
             for (size_t i = 0; i < show; i++) {
                 ValueType ct = sample[i].type;
@@ -380,11 +391,7 @@ static void handle_command(int pid, ScanState *state, char *line, FILE *out) {
             lens[i] = value_type_size(state->cands.items[i].type);
         }
         if (show > 0) {
-            char mpath[64];
-            snprintf(mpath, sizeof(mpath), "/proc/%d/mem", pid);
-            int ffd = open(mpath, O_RDONLY);
-            mem_batch_read_mixed((pid_t)pid, ffd, addrs, lens, bufs, ok, show);
-            if (ffd >= 0) close(ffd);
+            mem_batch_read_mixed((pid_t)pid, -1, addrs, lens, bufs, ok, show);
         }
         for (size_t i = 0; i < show; i++) {
             ValueType ct = state->cands.items[i].type;
@@ -398,6 +405,10 @@ static void handle_command(int pid, ScanState *state, char *line, FILE *out) {
 
     } else if (strcmp(cmd, "write") == 0) {
         if (n < 4) { fprintf(out, "Dung: write <hex_addr> <type> <value>\n"); return; }
+        if (!kpm_can_write()) {
+            fprintf(out, "Ghi that bai: chua nap hmkpm.kpm hoac KPM dang o che do chi doc\n");
+            return;
+        }
         uint64_t addr = strtoull(tokens[1], NULL, 16);
         ValueType type;
         if (parse_type(tokens[2], &type) != 0) { fprintf(out, "Type khong hop le: %s\n", tokens[2]); return; }
@@ -502,11 +513,7 @@ static void handle_command(int pid, ScanState *state, char *line, FILE *out) {
                 addrs[i] = list.items[i].addr;
                 lens[i] = value_type_size(list.items[i].type);
             }
-            char mpath[64];
-            snprintf(mpath, sizeof(mpath), "/proc/%d/mem", pid);
-            int ffd = open(mpath, O_RDONLY);
-            mem_batch_read_mixed((pid_t)pid, ffd, addrs, lens, bufs, ok, cnt);
-            if (ffd >= 0) close(ffd);
+            mem_batch_read_mixed((pid_t)pid, -1, addrs, lens, bufs, ok, cnt);
         }
         for (size_t i = 0; i < cnt; i++) {
             fprintf(out, "0x%" PRIx64 "  ", list.items[i].addr);
@@ -632,11 +639,7 @@ static void handle_command(int pid, ScanState *state, char *line, FILE *out) {
             read_addrs[i] = picked[i].addr;
             read_lens[i] = value_type_size(picked[i].type);
         }
-        char mpath[64];
-        snprintf(mpath, sizeof(mpath), "/proc/%d/mem", pid);
-        int ffd = open(mpath, O_RDONLY);
-        mem_batch_read_mixed((pid_t)pid, ffd, read_addrs, read_lens, read_bufs, read_ok, picked_count);
-        if (ffd >= 0) close(ffd);
+        mem_batch_read_mixed((pid_t)pid, -1, read_addrs, read_lens, read_bufs, read_ok, picked_count);
 
         uint64_t u_addr[150];
         ValueType u_type[150];
@@ -743,8 +746,13 @@ static void handle_command(int pid, ScanState *state, char *line, FILE *out) {
         freeze_list_free(&list);
 
     } else if (strcmp(cmd, "freeze_start") == 0) {
-        if (freeze_start(pid) == 0) fprintf(out, "Freeze dang chay nen\n");
-        else fprintf(out, "Freeze co the da chay roi, hoac loi khoi dong\n");
+        if (!kpm_can_write()) {
+            fprintf(out, "Khong bat duoc Freeze: chua nap hmkpm.kpm hoac KPM chi doc\n");
+        } else if (freeze_start(pid) == 0) {
+            fprintf(out, "Freeze dang chay nen\n");
+        } else {
+            fprintf(out, "Freeze co the da chay roi, hoac loi khoi dong\n");
+        }
 
     } else if (strcmp(cmd, "watch") == 0) {
         if (n < 3) { fprintf(out, "Dung: watch <type> <hex_addr>\n"); return; }
@@ -931,7 +939,7 @@ static void handle_command(int pid, ScanState *state, char *line, FILE *out) {
         if (kpm_is_available()) {
             fprintf(out, "ENGINE_OK mode=KERNEL_KPM desc=%s\n", kpm_status_string());
         } else {
-            fprintf(out, "ENGINE_OK mode=ROOT_DAEMON desc=%s\n", kpm_status_string());
+            fprintf(out, "ENGINE_ERR mode=KPM_NOT_LOADED desc=%s\n", kpm_status_string());
         }
 
     } else if (strcmp(cmd, "ping") == 0) {

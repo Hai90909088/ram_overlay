@@ -454,7 +454,7 @@ object RamDaemonClient {
                     break
                   fi
                 done
-                ENG_STATE="ROOT_DAEMON"
+                ENG_STATE="KPM_NOT_LOADED"
                 if [ -n ${shellEscape(bin)} ] && [ -x ${shellEscape(bin)} ]; then
                   ENG_OUT=${'$'}(${shellEscape(bin)} engine 2>/dev/null | grep "^ENGINE=")
                   if [ -n "${'$'}ENG_OUT" ]; then
@@ -478,12 +478,12 @@ object RamDaemonClient {
             "CHƯA NẠP hmkpm.kpm (Nạp trong APatch -> KPM)"
         }
         val engDisplay = if (hasKpm) {
-            "KERNEL TÀNG HÌNH ($engLine)"
+            "THUẦN KPM ($engLine)"
         } else {
-            "ROOT DAEMON (Userspace PVM/mem fallback)"
+            "KPM_REQUIRED (Chưa nạp hmkpm.kpm · Đã tắt quét userspace)"
         }
         val binDisplay = bin.ifBlank { "Lỗi: không chạy được sys_sync (kiểm tra quyền Root)" }
-        return "Chế độ: KPM + Core tích hợp · Lõi: $engDisplay\n$infoLine\nTrạng thái KPM: $kpmLine\nCore Binary: $binDisplay\nTimeScale Core: $libLine | WorkDir: $workDir"
+        return "Chế độ: Thuần KPM (Speed Engine userspace) · Lõi: $engDisplay\n$infoLine\nTrạng thái KPM: $kpmLine\nCore Binary: $binDisplay\nTimeScale Core: $libLine (Userspace) | WorkDir: $workDir"
     }
 
     private suspend fun isPidAliveForPackage(

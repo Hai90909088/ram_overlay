@@ -230,6 +230,7 @@ static void watch_start(int pid) {
 }
 
 int watch_add(int pid, ValueType type, uint64_t addr) {
+    if (!kpm_is_available()) return -1;
     char lp[128];
     list_path(pid, lp, sizeof(lp));
 

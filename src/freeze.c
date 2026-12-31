@@ -187,6 +187,10 @@ int freeze_status(int pid, int *out_pid) {
 }
 
 int freeze_start(int pid) {
+    if (!kpm_can_write()) {
+        fprintf(stderr, "Chua nap hmkpm.kpm hoac KPM chi doc (lockless)\n");
+        return -1;
+    }
     int existing;
     if (freeze_status(pid, &existing) == 0) {
         fprintf(stderr, "Freeze da dang chay (pid nen=%d) -- 'freeze stop' truoc\n", existing);

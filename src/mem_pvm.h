@@ -13,14 +13,13 @@ const struct hmkpm_version_info *kpm_get_info(void);
 const char *kpm_status_string(void);
 long kpm_raw_syscall(uint64_t magic, void *user_buf, size_t total_len);
 
-// Doc/ghi 1 vung lien tuc qua KPM Kernel stealth (neu kha dung) hoac PVM /proc/pid/mem fallback.
+// Doc/ghi 1 vung lien tuc CHI QUA KPM Kernel (Syscall 148). Tra ve -1 neu chua nap KPM.
 ssize_t mem_read_pvm(pid_t pid, uint64_t addr, void *buf, size_t len);
 ssize_t mem_write_pvm(pid_t pid, uint64_t addr, const void *buf, size_t len);
 
-// Doc hang loat N dia chi RIENG LE:
-// - Khi KPM kha dung: dong goi vao HMKPM_MAGIC_READ_BATCH (toi da 2048-4096 muc / 1 syscall)
-// - Khi khong co KPM: process_vm_readv (IOV_BATCH) + /proc/pid/mem fallback
-// ok[i] = 1 neu doc duoc addrs[i], 0 neu khong.
+// Doc hang loat N dia chi RIENG LE chi qua HMKPM_MAGIC_READ_BATCH.
+// Tham so fallback_fd duoc giu lai de tuong thich chu ky ham (khong su dung).
+// Tra ve 0 neu KPM xu ly thanh cong, -1 neu KPM chua nap hoac loi.
 int mem_batch_read(pid_t pid, int fallback_fd,
                     const uint64_t *addrs, size_t len_each,
                     unsigned char *out, int *ok, size_t count);
