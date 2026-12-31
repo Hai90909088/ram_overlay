@@ -2354,10 +2354,10 @@ class FloatingOverlayService : Service() {
                 RamDaemonClient.sendSocketCommand(prefs.pid, prefs.token, "freeze_start")
 
                 val uiItems = saved.map {
-                    FreezeEntry(
+                    MemEntry(
                         addrHex = it.addrHex,
-                        typeName = it.typeName,
-                        valueStr = it.valueStr
+                        valueStr = it.valueStr,
+                        typeName = it.typeName
                     )
                 }
                 withContext(Dispatchers.Main) {
