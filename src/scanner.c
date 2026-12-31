@@ -572,6 +572,29 @@ static void flush_run_batch(int pid, unsigned char *buf,
                             const unsigned char values[][16],
                             ScanResult *out, int *capped,
                             size_t *global_found, int *global_capped) {
+    if (kpm_has_feature(HMKPM_FEATURE_READ_BATCH)) {
+        unsigned char *dsts[RUN_BATCH_IOV];
+        size_t got_lens[RUN_BATCH_IOV];
+        for (size_t i = 0; i < nbatch; i++) {
+            dsts[i] = buf + buf_offs[i];
+            got_lens[i] = 0;
+        }
+        if (mem_batch_read_spans((pid_t)pid, base_addrs, lens, dsts, got_lens, nbatch) == 0) {
+            for (size_t i = 0; i < nbatch && !(*capped); i++) {
+                if (global_capped && __atomic_load_n(global_capped, __ATOMIC_RELAXED)) {
+                    *capped = 1;
+                    break;
+                }
+                if (got_lens[i] > 0) {
+                    scan_buffer_for_types(dsts[i], got_lens[i], base_addrs[i], scan_limits[i],
+                                          types, ntypes, values, out, capped,
+                                          global_found, global_capped);
+                }
+            }
+            return;
+        }
+    }
+
     size_t pos = 0;
     while (pos < nbatch && !(*capped)) {
         if (global_capped && __atomic_load_n(global_capped, __ATOMIC_RELAXED)) {
@@ -779,6 +802,149 @@ static int cmp_candidate_addr(const void *a, const void *b) {
     return ((int)ca->type > (int)cb->type) - ((int)ca->type < (int)cb->type);
 }
 
+static int value_type_to_kpm_scan_type(ValueType t, uint8_t *out_kpm_type) {
+    switch (t) {
+        case VAL_I8:  *out_kpm_type = HMKPM_SCAN_TYPE_I8;  return 1;
+        case VAL_U8:  *out_kpm_type = HMKPM_SCAN_TYPE_U8;  return 1;
+        case VAL_I16: *out_kpm_type = HMKPM_SCAN_TYPE_I16; return 1;
+        case VAL_U16: *out_kpm_type = HMKPM_SCAN_TYPE_U16; return 1;
+        case VAL_I32: *out_kpm_type = HMKPM_SCAN_TYPE_I32; return 1;
+        case VAL_U32: *out_kpm_type = HMKPM_SCAN_TYPE_U32; return 1;
+        case VAL_I64: *out_kpm_type = HMKPM_SCAN_TYPE_I64; return 1;
+        case VAL_U64: *out_kpm_type = HMKPM_SCAN_TYPE_U64; return 1;
+        case VAL_F32: *out_kpm_type = HMKPM_SCAN_TYPE_F32; return 1;
+        case VAL_F64: *out_kpm_type = HMKPM_SCAN_TYPE_F64; return 1;
+        default: return 0;
+    }
+}
+
+static uint64_t pack_scalar_u64(ValueType t, const unsigned char *buf) {
+    uint64_t v = 0;
+    size_t vsz = value_type_size(t);
+    if (vsz > 8) vsz = 8;
+    memcpy(&v, buf, vsz);
+    return v;
+}
+
+static int try_kpm_scan_first(int pid, const MemMap *map, ValueType type,
+                              uint32_t region_mask, const unsigned char *target_val,
+                              ScanResult *out, int *out_capped) {
+    uint8_t ktype = 0;
+    if (!value_type_to_kpm_scan_type(type, &ktype)) return -1;
+    if (!kpm_has_feature(HMKPM_FEATURE_SCAN_KERNEL)) return -1;
+
+    struct hmkpm_scan_range *ranges = NULL;
+    size_t nranges = 0, cap_ranges = 0;
+    for (size_t i = 0; i < map->count; i++) {
+        const MemRegion *r = &map->regions[i];
+        if (!should_scan_region_mask(r, region_mask)) continue;
+        if (r->end <= r->start) continue;
+        if (nranges == cap_ranges) {
+            size_t newcap = cap_ranges ? cap_ranges * 2 : 128;
+            struct hmkpm_scan_range *tmp = realloc(ranges, sizeof(*tmp) * newcap);
+            if (!tmp) { free(ranges); return -1; }
+            ranges = tmp;
+            cap_ranges = newcap;
+        }
+        ranges[nranges].start_va = r->start;
+        ranges[nranges].size = r->end - r->start;
+        nranges++;
+    }
+
+    if (nranges == 0) {
+        free(ranges);
+        *out_capped = 0;
+        return 0;
+    }
+
+    size_t vsz = value_type_size(type);
+    uint64_t exact_u64 = pack_scalar_u64(type, target_val);
+    uint32_t scan_flags = HMKPM_SCAN_FLAG_WITH_VALUES | HMKPM_SCAN_FLAG_LOW_CONTENTION;
+    int capped = 0;
+
+    size_t r_off = 0;
+    while (r_off < nranges && out->count < MAX_CANDIDATES) {
+        uint32_t chunk_r = (uint32_t)(nranges - r_off);
+        if (chunk_r > HMKPM_MAX_SCAN_RANGES) chunk_r = HMKPM_MAX_SCAN_RANGES;
+
+        uint32_t rem_cap = (uint32_t)(MAX_CANDIDATES - out->count);
+        size_t hdr_sz = sizeof(struct hmkpm_scan_hdr);
+        size_t rng_sz = (size_t)chunk_r * sizeof(struct hmkpm_scan_range);
+        size_t match_sz = (size_t)rem_cap * sizeof(struct hmkpm_scan_val_match);
+        size_t total_len = hdr_sz + rng_sz + match_sz;
+
+        unsigned char *pkt = malloc(total_len);
+        if (!pkt) {
+            free(ranges);
+            scan_result_free(out);
+            return -1;
+        }
+
+        struct hmkpm_scan_hdr *hdr = (struct hmkpm_scan_hdr *)pkt;
+        memset(hdr, 0, hdr_sz);
+        hdr->pid = (int32_t)pid;
+        hdr->type = ktype;
+        hdr->op = HMKPM_SCAN_OP_EXACT;
+        hdr->align = 1;
+        hdr->flags = (uint8_t)scan_flags;
+        hdr->range_count = chunk_r;
+        hdr->max_matches = rem_cap;
+        hdr->criteria.exact.val = exact_u64;
+
+        memcpy(pkt + hdr_sz, ranges + r_off, rng_sz);
+
+        long ret = kpm_raw_syscall(HMKPM_MAGIC_SCAN_KERNEL, pkt, total_len);
+        if (ret != 0) {
+            free(pkt);
+            free(ranges);
+            scan_result_free(out);
+            return -1;
+        }
+
+        size_t stored = (size_t)hdr->matches_found;
+        if (stored > rem_cap) stored = rem_cap;
+        if (hdr->scan_status == HMKPM_SCAN_STATUS_TRUNCATED) capped = 1;
+
+        if (stored > 0) {
+            const struct hmkpm_scan_val_match *m =
+                (const struct hmkpm_scan_val_match *)(pkt + hdr_sz + rng_sz);
+            size_t need_cap = out->count + stored;
+            if (need_cap > out->capacity) {
+                Candidate *tmp = realloc(out->items, sizeof(Candidate) * need_cap);
+                if (!tmp) {
+                    free(pkt);
+                    free(ranges);
+                    scan_result_free(out);
+                    return -1;
+                }
+                out->items = tmp;
+                out->capacity = need_cap;
+            }
+            for (size_t i = 0; i < stored; i++) {
+                Candidate *c = &out->items[out->count++];
+                c->addr = m[i].va;
+                c->type = type;
+                memset(c->last_value, 0, sizeof(c->last_value));
+                memcpy(c->last_value, &m[i].value, vsz);
+            }
+        }
+
+        free(pkt);
+        r_off += chunk_r;
+        if (out->count >= MAX_CANDIDATES) {
+            capped = 1;
+            break;
+        }
+    }
+
+    free(ranges);
+    if (out->count > 1) {
+        qsort(out->items, out->count, sizeof(Candidate), cmp_candidate_addr);
+    }
+    *out_capped = capped;
+    return 0;
+}
+
 int scan_first_ex(int pid, const ValueType *types, size_t ntypes,
                   uint32_t region_mask, const unsigned char values[][16], ScanResult *out) {
     if (ntypes == 0) return -1;
@@ -790,6 +956,14 @@ int scan_first_ex(int pid, const ValueType *types, size_t ntypes,
     out->count = 0;
     out->capacity = 0;
     out->type = types[0];
+
+    if (ntypes == 1) {
+        int kpm_capped = 0;
+        if (try_kpm_scan_first(pid, &map, types[0], region_mask, values[0], out, &kpm_capped) == 0) {
+            mem_map_free(&map);
+            return kpm_capped ? 1 : 0;
+        }
+    }
 
     size_t max_vsz = 1;
     for (size_t i = 0; i < ntypes; i++) {
@@ -1017,6 +1191,79 @@ static void *scan_next_worker_fn(void *arg) {
     return NULL;
 }
 
+static int try_kpm_scan_refine(int pid, const ScanResult *prev, CompareType cmp,
+                               const unsigned char *exact_val, ScanResult *out) {
+    if (prev->count == 0 || prev->count > HMKPM_MAX_REFINE_COUNT) return -1;
+    uint8_t ktype = 0;
+    if (!value_type_to_kpm_scan_type(prev->type, &ktype)) return -1;
+    if (!kpm_has_feature(HMKPM_FEATURE_SCAN_REFINE)) return -1;
+
+    uint8_t rop = 0;
+    switch (cmp) {
+        case CMP_EXACT:     rop = HMKPM_REFINE_OP_EXACT;     break;
+        case CMP_CHANGED:   rop = HMKPM_REFINE_OP_CHANGED;   break;
+        case CMP_UNCHANGED: rop = HMKPM_REFINE_OP_UNCHANGED; break;
+        case CMP_INCREASED: rop = HMKPM_REFINE_OP_INCREASED; break;
+        case CMP_DECREASED: rop = HMKPM_REFINE_OP_DECREASED; break;
+        default: return -1;
+    }
+
+    size_t hdr_sz = sizeof(struct hmkpm_refine_hdr);
+    size_t items_sz = prev->count * sizeof(struct hmkpm_scan_val_match);
+    size_t total_len = hdr_sz + items_sz;
+    unsigned char *pkt = malloc(total_len);
+    if (!pkt) return -1;
+
+    struct hmkpm_refine_hdr *hdr = (struct hmkpm_refine_hdr *)pkt;
+    memset(hdr, 0, hdr_sz);
+    hdr->pid = (int32_t)pid;
+    hdr->type = ktype;
+    hdr->op = rop;
+    hdr->flags = HMKPM_REFINE_FLAG_WITH_VALUES;
+    hdr->count = (uint32_t)prev->count;
+    hdr->max_matches = (uint32_t)(prev->count < MAX_CANDIDATES ? prev->count : MAX_CANDIDATES);
+    if (cmp == CMP_EXACT && exact_val) {
+        hdr->criteria.exact.val = pack_scalar_u64(prev->type, exact_val);
+    }
+
+    size_t vsz = value_type_size(prev->type);
+    struct hmkpm_scan_val_match *items = (struct hmkpm_scan_val_match *)(pkt + hdr_sz);
+    for (size_t i = 0; i < prev->count; i++) {
+        items[i].va = prev->items[i].addr;
+        uint64_t pv = 0;
+        memcpy(&pv, prev->items[i].last_value, vsz <= 8 ? vsz : 8);
+        items[i].value = pv;
+    }
+
+    long ret = kpm_raw_syscall(HMKPM_MAGIC_SCAN_REFINE, pkt, total_len);
+    if (ret != 0) {
+        free(pkt);
+        return -1;
+    }
+
+    size_t kept = (size_t)hdr->matches_found;
+    if (kept > hdr->max_matches) kept = hdr->max_matches;
+    if (kept > 0) {
+        out->items = malloc(sizeof(Candidate) * kept);
+        if (!out->items) {
+            free(pkt);
+            return -1;
+        }
+        out->capacity = kept;
+        for (size_t i = 0; i < kept; i++) {
+            Candidate *c = &out->items[i];
+            c->addr = items[i].va;
+            c->type = prev->type;
+            memset(c->last_value, 0, sizeof(c->last_value));
+            memcpy(c->last_value, &items[i].value, vsz <= 8 ? vsz : 8);
+        }
+        out->count = kept;
+    }
+
+    free(pkt);
+    return 0;
+}
+
 static int scan_next_parallel_impl(int pid, const ScanResult *prev, CompareType cmp,
                                    const unsigned char *value, const char *exact_str,
                                    ScanResult *out) {
@@ -1030,6 +1277,10 @@ static int scan_next_parallel_impl(int pid, const ScanResult *prev, CompareType 
     int uniform = 1;
     for (size_t i = 0; i < count; i++) {
         if (prev->items[i].type != prev->type) { uniform = 0; break; }
+    }
+
+    if (uniform && try_kpm_scan_refine(pid, prev, cmp, value, out) == 0) {
+        return 0;
     }
 
     int per_type_exact = (!uniform && cmp == CMP_EXACT && exact_str != NULL);

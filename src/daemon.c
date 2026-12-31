@@ -924,14 +924,14 @@ static void handle_command(int pid, ScanState *state, char *line, FILE *out) {
 
     } else if (strcmp(cmd, "version") == 0) {
         fprintf(out, "sys_sync v3.8 engine=%s pthread_%dt\n",
-                kpm_is_available() ? "KERNEL_KPM" : "ROOT_DAEMON",
+                kpm_status_string(),
                 scanner_thread_count());
 
     } else if (strcmp(cmd, "engine_status") == 0) {
         if (kpm_is_available()) {
-            fprintf(out, "ENGINE_OK mode=KERNEL_KPM desc=KernelPatch_Module_Syscall148\n");
+            fprintf(out, "ENGINE_OK mode=KERNEL_KPM desc=%s\n", kpm_status_string());
         } else {
-            fprintf(out, "ENGINE_OK mode=ROOT_DAEMON desc=Userspace_PVM_MemFallback\n");
+            fprintf(out, "ENGINE_OK mode=ROOT_DAEMON desc=%s\n", kpm_status_string());
         }
 
     } else if (strcmp(cmd, "ping") == 0) {

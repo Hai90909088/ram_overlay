@@ -43,7 +43,7 @@ class MainUiState {
     var bubbleSizeDp by mutableIntStateOf(68)
     var useRoot by mutableStateOf(true)
     var antiDetectMenu by mutableStateOf(true)
-    var engineInfoText by mutableStateOf("Đang kiểm tra Module...")
+    var engineInfoText by mutableStateOf("Đang kiểm tra KPM Engine...")
     var statusText by mutableStateOf("Trạng thái: Sẵn sàng")
 }
 
@@ -87,7 +87,7 @@ fun MainScreen(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "UI Điều Khiển · Lõi xử lý chạy qua Module APatch/KernelSU",
+                    text = "Lõi KernelPatch Module (KPM) · Không cần APM",
                     color = RdColors.TextSecondary,
                     fontSize = 11.5.sp,
                     maxLines = 2,

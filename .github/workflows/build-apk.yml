@@ -154,6 +154,37 @@ jobs:
           echo "ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
           echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
 
+      - name: Cache ARM64 Bare-Metal Toolchain (for KPM)
+        id: cache_arm_gnu
+        uses: actions/cache@v4
+        with:
+          path: /tmp/arm-gnu-toolchain-12.2.rel1-x86_64-aarch64-none-elf
+          key: arm-gnu-12.2.rel1-${{ runner.os }}-x86_64-aarch64-none-elf-v1
+
+      - name: Install ARM64 Bare-Metal Toolchain (if not cached)
+        if: steps.cache_arm_gnu.outputs.cache-hit != 'true'
+        run: |
+          curl -fL -o /tmp/arm-gnu-toolchain.tar.xz \
+            https://armkeil.blob.core.windows.net/developer/Files/downloads/gnu/12.2.rel1/binrel/arm-gnu-toolchain-12.2.rel1-x86_64-aarch64-none-elf.tar.xz
+          tar -Jxf /tmp/arm-gnu-toolchain.tar.xz -C /tmp
+          rm -f /tmp/arm-gnu-toolchain.tar.xz
+
+      - name: Build HuntMemory-KPM (hmkpm.kpm)
+        run: |
+          export PATH="/tmp/arm-gnu-toolchain-12.2.rel1-x86_64-aarch64-none-elf/bin:$PATH"
+          make -C kpm clean
+          make -C kpm EXTRA_CFLAGS="-Wframe-larger-than=1792"
+          if [ ! -f kpm/hmkpm.kpm ]; then
+            echo "::error::kpm/hmkpm.kpm not found after build"
+            exit 1
+          fi
+          UNDEF="$(aarch64-none-elf-nm -u kpm/hmkpm.kpm)"
+          echo "$UNDEF"
+          if echo "$UNDEF" | grep -E '\b(__aarch64_|__stack_chk_fail|memset|memcpy|memmove|memcmp)\b'; then
+            echo "::error::Disallowed undefined runtime symbol detected in hmkpm.kpm"
+            exit 1
+          fi
+
       - name: Build APK
         working-directory: android-app
         env:
@@ -174,7 +205,7 @@ jobs:
           fi
           gradle "${TASKS[@]}" --build-cache --parallel --no-daemon --stacktrace
 
-      - name: Prepare APK Assets & Verify Signatures
+      - name: Prepare APK & KPM Release Assets
         run: |
           mkdir -p /tmp/release-out
           if [ -f android-app/app/build/outputs/apk/debug/app-debug.apk ]; then
@@ -184,18 +215,8 @@ jobs:
             cp android-app/app/build/outputs/apk/release/app-release.apk /tmp/release-out/RamDaemon-Overlay-release.apk
           fi
 
-          # Package APatch / KernelSU / Magisk module zip
-          if [ -f android-app/app/build/outputs/module/sys_sync_module_apatch.zip ]; then
-            cp -f android-app/app/build/outputs/module/sys_sync_module_apatch.zip /tmp/release-out/sys_sync_module_apatch.zip
-          else
-            mkdir -p module/system/bin module/system/lib64
-            NATIVE_DIR="$(find android-app/app/build/generated/jniLibs android-app/app/build/intermediates/stripped_native_libs -type d -name "arm64-v8a" 2>/dev/null | head -n 1 || true)"
-            if [ -n "$NATIVE_DIR" ]; then
-              [ -f "$NATIVE_DIR/libsys_sync.so" ] && cp -f "$NATIVE_DIR/libsys_sync.so" module/system/bin/sys_sync
-              [ -f "$NATIVE_DIR/libtime_sync.so" ] && cp -f "$NATIVE_DIR/libtime_sync.so" module/system/lib64/libtime_sync.so
-            fi
-            chmod 0755 module/system/bin/sys_sync module/customize.sh module/service.sh module/uninstall.sh 2>/dev/null || true
-            (cd module && zip -r -9 /tmp/release-out/sys_sync_module_apatch.zip ./*)
+          if [ -f kpm/hmkpm.kpm ]; then
+            cp -f kpm/hmkpm.kpm /tmp/release-out/hmkpm.kpm
           fi
 
           APKSIGNER="$(find "${{ steps.sdk_env.outputs.sdk_root }}/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -n 1 || true)"
@@ -211,13 +232,13 @@ jobs:
             echo "=================================================="
           done
 
-      - name: Upload APK & Module Artifact
+      - name: Upload APK & KPM Artifact
         uses: actions/upload-artifact@v4
         with:
           name: ramdaemon-overlay-package
           path: |
             /tmp/release-out/*.apk
-            /tmp/release-out/*.zip
+            /tmp/release-out/*.kpm
             android-app/app/build/outputs/mapping/release/mapping.txt
           if-no-files-found: ignore
 
@@ -230,4 +251,4 @@ jobs:
           make_latest: true
           files: |
             /tmp/release-out/*.apk
-            /tmp/release-out/*.zip
+            /tmp/release-out/*.kpm
