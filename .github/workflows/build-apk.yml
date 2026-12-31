@@ -13,8 +13,14 @@ on:
           - debug
           - both
   push:
+    branches:
+      - '**'
     tags:
       - 'v*'
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   ANDROID_SDK_DIR: /usr/local/lib/android/sdk

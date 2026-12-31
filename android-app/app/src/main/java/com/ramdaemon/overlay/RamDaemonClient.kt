@@ -661,7 +661,12 @@ object RamDaemonClient {
         return ""
     }
 
-    const val DAEMON_VERSION_PREFIX = "ramdaemon v3.6"
+    const val DAEMON_VERSION_PREFIX = "sys_sync v3.8"
+
+    fun isValidDaemonVersion(output: String): Boolean {
+        val trimmed = output.trim()
+        return trimmed.startsWith("sys_sync v3.") || trimmed.startsWith("ramdaemon v3.")
+    }
 
     data class StaleCleanupReport(
         val killedProcesses: Int,
@@ -721,6 +726,19 @@ object RamDaemonClient {
 
         val regex = Regex("([0-9a-fA-F]{32})")
 
+        // If a healthy daemon is already running for targetPid and caller did not ask for a hard restart,
+        // reuse it directly so in-RAM scan results, active freezes, and speed hooks are preserved.
+        if (!forceRestart) {
+            val existingTok = knownToken.trim().ifBlank { readSavedToken(context, targetPid, useRoot) }
+            if (existingTok.isNotBlank()) {
+                val existingVer = sendSocketCommand(targetPid, existingTok, "version")
+                if (existingVer.ok && isValidDaemonVersion(existingVer.output)) {
+                    logs.appendLine("Đã kết nối lại daemon đang chạy cho PID $targetPid (${existingVer.output.lines().firstOrNull().orEmpty()})")
+                    return@withLock AutoConnectResult(true, targetPid, existingTok, logs.toString().trimEnd())
+                }
+            }
+        }
+
         if (forceRestart) {
             val oldTok = knownToken.trim().ifBlank { readSavedToken(context, targetPid, useRoot) }
             if (oldTok.isNotBlank()) {
@@ -756,7 +774,7 @@ object RamDaemonClient {
         }
 
         val verReply = sendSocketCommand(targetPid, token, "version")
-        if (!verReply.ok || !verReply.output.contains("v3.") && !verReply.output.contains("sys_sync") && !verReply.output.startsWith("ramdaemon")) {
+        if (!verReply.ok || !isValidDaemonVersion(verReply.output)) {
             logs.appendLine("Phát hiện daemon cũ đang chạy (${verReply.output}) -> tự động cập nhật & khởi động lại engine mới...")
             sendSocketCommand(targetPid, token, "__shutdown__")
             stopDaemon(context, targetPid, useRoot)

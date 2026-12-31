@@ -1028,7 +1028,7 @@ static int scan_next_parallel_impl(int pid, const ScanResult *prev, CompareType 
     if (count == 0) return 0;
 
     int uniform = 1;
-    for (size_t i = 1; i < count; i++) {
+    for (size_t i = 0; i < count; i++) {
         if (prev->items[i].type != prev->type) { uniform = 0; break; }
     }
 
