@@ -2325,11 +2325,47 @@ class FloatingOverlayService : Service() {
     }
 
     private fun saveCurrentFreezesForPackage(valueOverrides: Map<String, String> = emptyMap()) {
-        // Feature removed per user request
+        val pkg = prefs.packageName
+        if (pkg.isBlank()) return
+        val currentItems = freezeAdapter.getItems()
+        val signatures = currentItems.map { entry ->
+            val finalVal = valueOverrides[entry.addrHex.lowercase()] ?: entry.valueStr
+            SavedFreezeSignature(
+                addrHex = entry.addrHex,
+                typeName = entry.typeName.ifBlank { "i32" },
+                valueStr = finalVal
+            )
+        }
+        SavedFreezeStore.saveAll(this, pkg, signatures)
     }
 
     private fun triggerAutoRestoreSavedFreezesIfNeeded() {
-        // Feature removed per user request
+        val pkg = prefs.packageName
+        if (pkg.isBlank() || prefs.pid <= 0) return
+        serviceScope.launch {
+            val saved = SavedFreezeStore.load(this@FloatingOverlayService, pkg)
+            if (saved.isNotEmpty()) {
+                RamDaemonClient.sendSocketCommand(prefs.pid, prefs.token, "freeze_clear")
+                for (item in saved) {
+                    val t = item.typeName.ifBlank { "i32" }
+                    val v = item.valueStr.ifBlank { "0" }
+                    RamDaemonClient.sendSocketCommand(prefs.pid, prefs.token, "freeze_add ${item.addrHex} $t $v")
+                }
+                RamDaemonClient.sendSocketCommand(prefs.pid, prefs.token, "freeze_start")
+
+                val uiItems = saved.map {
+                    FreezeEntry(
+                        addrHex = it.addrHex,
+                        typeName = it.typeName,
+                        valueStr = it.valueStr
+                    )
+                }
+                withContext(Dispatchers.Main) {
+                    freezeAdapter.submit(uiItems)
+                    logConsole("Đã tự động khôi phục ${saved.count()} mục freeze/editor cho $pkg")
+                }
+            }
+        }
     }
 
     private fun runScanWithRegions(scanCommand: String, onSuccess: ((String) -> Unit)? = null) {
