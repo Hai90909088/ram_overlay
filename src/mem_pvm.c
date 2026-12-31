@@ -18,7 +18,7 @@
 static pthread_mutex_t g_kpm_init_lock = PTHREAD_MUTEX_INITIALIZER;
 static int g_kpm_status = -1;
 static struct hmkpm_version_info g_kpm_info;
-static char g_kpm_status_str[160] = "KPM_NOT_LOADED (Chua nap hmkpm.kpm)";
+static char g_kpm_status_str[192] = "KPM_NOT_LOADED (Chua nap hmkpm.kpm)";
 
 static const char *lock_src_label(uint8_t src, uint8_t is_lockless) {
     if (is_lockless) return "lockless";
@@ -52,10 +52,14 @@ static void probe_kpm_locked(void) {
         }
         uint32_t pg = g_kpm_info.page_size ? g_kpm_info.page_size : 4096U;
         snprintf(g_kpm_status_str, sizeof(g_kpm_status_str),
-                 "KERNEL_KPM v%s (Syscall 148, %s, %uK)",
+                 "KERNEL_KPM v%s (Syscall 148, %s, %uK, vma=%d, reg=%d, scan=%d, wb=%d)",
                  g_kpm_info.version_str,
                  lock_src_label(g_kpm_info.lock_source, g_kpm_info.is_lockless),
-                 pg / 1024U);
+                 pg / 1024U,
+                 (g_kpm_info.features & HMKPM_FEATURE_ENUM_VMAS) ? 1 : 0,
+                 (g_kpm_info.features & HMKPM_FEATURE_ENUM_REGIONS) ? 1 : 0,
+                 (g_kpm_info.features & HMKPM_FEATURE_SCAN_KERNEL) ? 1 : 0,
+                 (g_kpm_info.features & HMKPM_FEATURE_WRITE_BATCH) ? 1 : 0);
         __atomic_store_n(&g_kpm_status, 1, __ATOMIC_RELEASE);
     } else {
         memset(&g_kpm_info, 0, sizeof(g_kpm_info));
@@ -290,6 +294,90 @@ static int kpm_read_batch_mixed(pid_t pid, const uint64_t *addrs, const size_t *
     return 0;
 }
 
+static int kpm_write_batch_mixed(pid_t pid, const uint64_t *addrs, const size_t *lens,
+                                 const unsigned char *in16, int *ok, size_t count) {
+    if (!kpm_can_write() || !kpm_has_feature(HMKPM_FEATURE_WRITE_BATCH)) return -1;
+    if (count == 0) return 0;
+
+    size_t done = 0;
+    while (done < count) {
+        size_t n = count - done;
+        if (n > KPM_BATCH_CHUNK_LIMIT) n = KPM_BATCH_CHUNK_LIMIT;
+        size_t data_total = 0;
+        for (size_t i = 0; i < n; i++) {
+            size_t l = lens[done + i];
+            if (l > 16) l = 16;
+            data_total += l;
+        }
+
+        size_t entries_bytes = n * sizeof(struct hmkpm_batch_entry);
+        size_t total_len = sizeof(struct hmkpm_batch_hdr) + entries_bytes + data_total;
+
+        unsigned char stack_buf[4096];
+        unsigned char *pkt = (total_len <= sizeof(stack_buf)) ? stack_buf : (unsigned char *)malloc(total_len);
+        if (!pkt) return -1;
+
+        struct hmkpm_batch_hdr *hdr = (struct hmkpm_batch_hdr *)pkt;
+        struct hmkpm_batch_entry *entries = (struct hmkpm_batch_entry *)(pkt + sizeof(*hdr));
+        unsigned char *data = pkt + sizeof(*hdr) + entries_bytes;
+
+        hdr->pid = (int32_t)pid;
+        hdr->flags = 0;
+        hdr->count = (uint64_t)n;
+        hdr->data_total = (uint64_t)data_total;
+
+        size_t data_off = 0;
+        for (size_t i = 0; i < n; i++) {
+            size_t l = lens[done + i];
+            if (l > 16) l = 16;
+            entries[i].addr = addrs[done + i];
+            entries[i].size = (uint64_t)l;
+            if (l > 0) {
+                memcpy(data + data_off, in16 + (done + i) * 16, l);
+                data_off += l;
+            }
+        }
+
+        long ret = syscall(__NR_getresuid, (unsigned long)HMKPM_MAGIC_WRITE_BATCH, pkt, (unsigned long)total_len);
+        if (ret != 0) {
+            if (pkt != stack_buf) free(pkt);
+            return -1;
+        }
+
+        if (ok) {
+            for (size_t i = 0; i < n; i++) {
+                size_t l = lens[done + i];
+                if (l > 16) l = 16;
+                ok[done + i] = (entries[i].size == (uint64_t)l) ? 1 : 0;
+            }
+        }
+
+        if (pkt != stack_buf) free(pkt);
+        done += n;
+    }
+    return 0;
+}
+
+int mem_write_batch(pid_t pid,
+                    const uint64_t *addrs, const size_t *lens,
+                    const unsigned char *in16, int *ok, size_t count) {
+    if (ok && count > 0) memset(ok, 0, sizeof(int) * count);
+    if (!kpm_can_write()) return -1;
+    if (count == 0) return 0;
+
+    if (kpm_write_batch_mixed(pid, addrs, lens, in16, ok, count) == 0) {
+        return 0;
+    }
+
+    for (size_t i = 0; i < count; i++) {
+        size_t l = lens[i];
+        if (l > 16) l = 16;
+        ssize_t w = kpm_write_all(pid, addrs[i], in16 + i * 16, l);
+        if (ok) ok[i] = (w == (ssize_t)l) ? 1 : 0;
+    }
+    return 0;
+}
+
 int mem_batch_read_spans(pid_t pid,
                          const uint64_t *addrs, const size_t *lens,
                          unsigned char *const *dsts, size_t *got_lens,
@@ -387,4 +475,158 @@ int mem_batch_read_mixed(pid_t pid, int fallback_fd,
         return 0;
     }
     return -1;
+}
+
+int kpm_enum_vmas(pid_t pid, uint32_t vma_flags,
+                  struct hmkpm_vma_entry **out_entries, size_t *out_count) {
+    *out_entries = NULL;
+    *out_count = 0;
+    if (!kpm_has_feature(HMKPM_FEATURE_ENUM_VMAS)) return -1;
+
+    const uint32_t chunk_max = 1024U;
+    size_t pkt_sz = sizeof(struct hmkpm_vma_hdr) + (size_t)chunk_max * sizeof(struct hmkpm_vma_entry);
+    unsigned char *pkt = (unsigned char *)malloc(pkt_sz);
+    if (!pkt) return -1;
+
+    struct hmkpm_vma_entry *acc = NULL;
+    size_t acc_cnt = 0, acc_cap = 0;
+    uint64_t cursor_va = 0;
+    int pages_guard = 0;
+
+    while (pages_guard < 1024) {
+        pages_guard++;
+        struct hmkpm_vma_hdr *hdr = (struct hmkpm_vma_hdr *)pkt;
+        memset(hdr, 0, sizeof(*hdr));
+        hdr->pid = (int32_t)pid;
+        hdr->flags = vma_flags;
+        hdr->start_va = cursor_va;
+        hdr->end_va = 0;
+        hdr->max_entries = chunk_max;
+
+        long ret = syscall(__NR_getresuid, (unsigned long)HMKPM_MAGIC_ENUM_VMAS, pkt, (unsigned long)pkt_sz);
+        if (ret != 0) {
+            free(pkt);
+            free(acc);
+            return -1;
+        }
+
+        uint32_t n = hdr->entries_found;
+        if (n > chunk_max) n = chunk_max;
+        if (n > 0) {
+            if (acc_cnt + n > acc_cap) {
+                size_t newcap = acc_cap ? acc_cap * 2 : 512;
+                while (newcap < acc_cnt + n) newcap *= 2;
+                struct hmkpm_vma_entry *tmp = (struct hmkpm_vma_entry *)realloc(acc, newcap * sizeof(*tmp));
+                if (!tmp) {
+                    free(pkt);
+                    free(acc);
+                    return -1;
+                }
+                acc = tmp;
+                acc_cap = newcap;
+            }
+            const struct hmkpm_vma_entry *src = (const struct hmkpm_vma_entry *)(pkt + sizeof(*hdr));
+            memcpy(acc + acc_cnt, src, (size_t)n * sizeof(*src));
+            acc_cnt += n;
+        }
+
+        if (hdr->next_va == 0 || hdr->next_va <= cursor_va) break;
+        cursor_va = hdr->next_va;
+    }
+
+    free(pkt);
+    *out_entries = acc;
+    *out_count = acc_cnt;
+    return 0;
+}
+
+int kpm_enum_regions(pid_t pid, uint64_t start_va, uint64_t end_va, uint32_t enum_flags,
+                     struct hmkpm_region_entry **out_entries, size_t *out_count) {
+    *out_entries = NULL;
+    *out_count = 0;
+    if (!kpm_has_feature(HMKPM_FEATURE_ENUM_REGIONS)) return -1;
+
+    const uint32_t chunk_max = HMKPM_MAX_ENUM_REGIONS;
+    size_t pkt_sz = sizeof(struct hmkpm_enum_hdr) + (size_t)chunk_max * sizeof(struct hmkpm_region_entry);
+    unsigned char *pkt = (unsigned char *)malloc(pkt_sz);
+    if (!pkt) return -1;
+
+    struct hmkpm_region_entry *acc = NULL;
+    size_t acc_cnt = 0, acc_cap = 0;
+    uint64_t cursor_va = start_va;
+    int pages_guard = 0;
+
+    while (pages_guard < 1024) {
+        pages_guard++;
+        struct hmkpm_enum_hdr *hdr = (struct hmkpm_enum_hdr *)pkt;
+        memset(hdr, 0, sizeof(*hdr));
+        hdr->pid = (int32_t)pid;
+        hdr->flags = enum_flags;
+        hdr->start_va = cursor_va;
+        hdr->end_va = end_va;
+        hdr->max_regions = chunk_max;
+
+        long ret = syscall(__NR_getresuid, (unsigned long)HMKPM_MAGIC_ENUM_REGIONS, pkt, (unsigned long)pkt_sz);
+        if (ret != 0) {
+            free(pkt);
+            free(acc);
+            return -1;
+        }
+
+        uint32_t n = hdr->regions_found;
+        if (n > chunk_max) n = chunk_max;
+        if (n > 0) {
+            if (acc_cnt + n > acc_cap) {
+                size_t newcap = acc_cap ? acc_cap * 2 : 1024;
+                while (newcap < acc_cnt + n) newcap *= 2;
+                struct hmkpm_region_entry *tmp = (struct hmkpm_region_entry *)realloc(acc, newcap * sizeof(*tmp));
+                if (!tmp) {
+                    free(pkt);
+                    free(acc);
+                    return -1;
+                }
+                acc = tmp;
+                acc_cap = newcap;
+            }
+            const struct hmkpm_region_entry *src = (const struct hmkpm_region_entry *)(pkt + sizeof(*hdr));
+            memcpy(acc + acc_cnt, src, (size_t)n * sizeof(*src));
+            acc_cnt += n;
+        }
+
+        if (hdr->next_va == 0 || hdr->next_va <= cursor_va) break;
+        if (end_va != 0 && hdr->next_va >= end_va) break;
+        cursor_va = hdr->next_va;
+    }
+
+    free(pkt);
+    *out_entries = acc;
+    *out_count = acc_cnt;
+    return 0;
+}
+
+int kpm_fsnotify_enable_uid(uint32_t uid) {
+    if (!kpm_has_feature(HMKPM_FEATURE_FSNOTIFY_CTL)) return -1;
+
+    struct hmkpm_fsnotify_ctl ctl;
+    memset(&ctl, 0, sizeof(ctl));
+    ctl.op = HMKPM_FSNOTIFY_OP_ADD_UID;
+    ctl.uid = uid;
+    long r1 = syscall(__NR_getresuid, (unsigned long)HMKPM_MAGIC_FSNOTIFY_CTL, &ctl, (unsigned long)sizeof(ctl));
+    if (r1 != 0) return -1;
+
+    memset(&ctl, 0, sizeof(ctl));
+    ctl.op = HMKPM_FSNOTIFY_OP_SET_MODE;
+    ctl.mode = HMKPM_FSNOTIFY_CALLER_UIDS;
+    long r2 = syscall(__NR_getresuid, (unsigned long)HMKPM_MAGIC_FSNOTIFY_CTL, &ctl, (unsigned long)sizeof(ctl));
+    return (r2 == 0 && ctl.hooked && ctl.mode == HMKPM_FSNOTIFY_CALLER_UIDS) ? 0 : -1;
+}
+
+int kpm_fsnotify_is_active(void) {
+    if (!kpm_has_feature(HMKPM_FEATURE_FSNOTIFY_CTL)) return 0;
+    struct hmkpm_fsnotify_ctl ctl;
+    memset(&ctl, 0, sizeof(ctl));
+    ctl.op = HMKPM_FSNOTIFY_OP_GET_STATUS;
+    long r = syscall(__NR_getresuid, (unsigned long)HMKPM_MAGIC_FSNOTIFY_CTL, &ctl, (unsigned long)sizeof(ctl));
+    if (r != 0) return 0;
+    return (ctl.hooked && ctl.mode != HMKPM_FSNOTIFY_OFF) ? 1 : 0;
 }

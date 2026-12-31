@@ -420,15 +420,41 @@ static void handle_command(int pid, ScanState *state, char *line, FILE *out) {
 
     } else if (strcmp(cmd, "write_first") == 0) {
         if (n < 3) { fprintf(out, "Dung: write_first <count> <value>\n"); return; }
+        if (!kpm_can_write()) {
+            fprintf(out, "Ghi that bai: chua nap hmkpm.kpm hoac KPM dang o che do chi doc\n");
+            return;
+        }
         size_t limit = (size_t)strtoul(tokens[1], NULL, 10);
         if (state->kind == DSTATE_SNAPSHOT && state->snap.has_filtered) {
             if (limit > 150) limit = 150;
             Candidate sample[150];
             size_t avail = snapshot_collect_sample(&state->snap, sample, limit);
             if (avail == 0) { fprintf(out, "Chua co ket qua nao de sua\n"); return; }
+            uint64_t addrs[150];
+            size_t lens[150];
+            unsigned char vals16[150 * 16];
+            int ok[150];
+            memset(vals16, 0, avail * 16);
+            size_t batch_cnt = 0;
+            size_t batch_map[150];
             size_t ok_count = 0;
             for (size_t i = 0; i < avail; i++) {
-                if (write_typed_value(pid, sample[i].addr, sample[i].type, tokens[2]) == 0) ok_count++;
+                ValueType ct = sample[i].type;
+                if (ct == VAL_OBSCURED_INT || ct == VAL_OBSCURED_FLOAT) {
+                    if (write_typed_value(pid, sample[i].addr, ct, tokens[2]) == 0) ok_count++;
+                } else {
+                    size_t vsz = value_type_size(ct);
+                    if (vsz > 16) vsz = 16;
+                    addrs[batch_cnt] = sample[i].addr;
+                    lens[batch_cnt] = vsz;
+                    parse_value(ct, tokens[2], vals16 + batch_cnt * 16);
+                    batch_map[batch_cnt] = i;
+                    batch_cnt++;
+                }
+            }
+            (void)batch_map;
+            if (batch_cnt > 0 && mem_write_batch((pid_t)pid, addrs, lens, vals16, ok, batch_cnt) == 0) {
+                for (size_t b = 0; b < batch_cnt; b++) if (ok[b]) ok_count++;
             }
             fprintf(out, "Da sua %zu/%zu ket qua dau tien thanh %s\n", ok_count, avail, tokens[2]);
             return;
@@ -438,13 +464,42 @@ static void handle_command(int pid, ScanState *state, char *line, FILE *out) {
             return;
         }
         if (limit > state->cands.count) limit = state->cands.count;
+        if (limit == 0) {
+            fprintf(out, "Da sua 0/0 ket qua dau tien thanh %s\n", tokens[2]);
+            return;
+        }
+        uint64_t *addrs = malloc(sizeof(uint64_t) * limit);
+        size_t *lens = malloc(sizeof(size_t) * limit);
+        unsigned char *vals16 = malloc(16 * limit);
+        int *ok = malloc(sizeof(int) * limit);
         size_t ok_count = 0;
-        for (size_t i = 0; i < limit; i++) {
-            if (write_typed_value(pid, state->cands.items[i].addr,
-                                  state->cands.items[i].type, tokens[2]) == 0) {
-                ok_count++;
+        if (addrs && lens && vals16 && ok) {
+            size_t batch_cnt = 0;
+            for (size_t i = 0; i < limit; i++) {
+                ValueType ct = state->cands.items[i].type;
+                if (ct == VAL_OBSCURED_INT || ct == VAL_OBSCURED_FLOAT) {
+                    if (write_typed_value(pid, state->cands.items[i].addr, ct, tokens[2]) == 0) ok_count++;
+                } else {
+                    size_t vsz = value_type_size(ct);
+                    if (vsz > 16) vsz = 16;
+                    addrs[batch_cnt] = state->cands.items[i].addr;
+                    lens[batch_cnt] = vsz;
+                    parse_value(ct, tokens[2], vals16 + batch_cnt * 16);
+                    batch_cnt++;
+                }
+            }
+            if (batch_cnt > 0 && mem_write_batch((pid_t)pid, addrs, lens, vals16, ok, batch_cnt) == 0) {
+                for (size_t b = 0; b < batch_cnt; b++) if (ok[b]) ok_count++;
+            }
+        } else {
+            for (size_t i = 0; i < limit; i++) {
+                if (write_typed_value(pid, state->cands.items[i].addr,
+                                      state->cands.items[i].type, tokens[2]) == 0) {
+                    ok_count++;
+                }
             }
         }
+        free(addrs); free(lens); free(vals16); free(ok);
         fprintf(out, "Da sua %zu/%zu ket qua dau tien thanh %s\n", ok_count, limit, tokens[2]);
 
     } else if (strcmp(cmd, "undo") == 0) {
@@ -710,6 +765,10 @@ static void handle_command(int pid, ScanState *state, char *line, FILE *out) {
 
     } else if (strcmp(cmd, "freeze_edit_all") == 0) {
         if (n < 2) { fprintf(out, "Dung: freeze_edit_all <value>\n"); return; }
+        if (!kpm_can_write()) {
+            fprintf(out, "Ghi that bai: chua nap hmkpm.kpm hoac KPM dang o che do chi doc\n");
+            return;
+        }
         char fpath[64];
         snprintf(fpath, sizeof(fpath), ".sys_sync_freeze_%d.bin", pid);
         FreezeList list;
@@ -718,12 +777,15 @@ static void handle_command(int pid, ScanState *state, char *line, FILE *out) {
             fprintf(out, "Danh sach freeze rong\n");
             return;
         }
+        size_t cnt = list.count;
+        uint64_t *addrs = malloc(sizeof(uint64_t) * cnt);
+        size_t *lens = malloc(sizeof(size_t) * cnt);
+        unsigned char *vals16 = malloc(16 * cnt);
+        int *ok = calloc(cnt, sizeof(int));
         size_t ok_count = 0;
-        for (size_t i = 0; i < list.count; i++) {
+
+        for (size_t i = 0; i < cnt; i++) {
             ValueType ct = list.items[i].type;
-            if (write_typed_value(pid, list.items[i].addr, ct, tokens[1]) == 0) {
-                ok_count++;
-            }
             unsigned char val[16];
             parse_value(ct, tokens[1], val);
             if (ct == VAL_OBSCURED_INT || ct == VAL_OBSCURED_FLOAT) {
@@ -736,13 +798,30 @@ static void handle_command(int pid, ScanState *state, char *line, FILE *out) {
                 pair[1] = pair[0] ^ target_bits;
                 memcpy(val, pair, 8);
             }
-            memset(list.items[i].value, 0, sizeof(list.items[i].value));
             size_t vsz = value_type_size(ct);
             if (vsz > sizeof(list.items[i].value)) vsz = sizeof(list.items[i].value);
+            memset(list.items[i].value, 0, sizeof(list.items[i].value));
             memcpy(list.items[i].value, val, vsz);
+
+            if (addrs && lens && vals16 && ok) {
+                addrs[i] = list.items[i].addr;
+                lens[i] = vsz;
+                memset(vals16 + i * 16, 0, 16);
+                memcpy(vals16 + i * 16, val, vsz);
+            } else {
+                if (mem_write_pvm((pid_t)pid, list.items[i].addr, val, vsz) == (ssize_t)vsz) {
+                    ok_count++;
+                }
+            }
         }
+        if (addrs && lens && vals16 && ok) {
+            if (mem_write_batch((pid_t)pid, addrs, lens, vals16, ok, cnt) == 0) {
+                for (size_t i = 0; i < cnt; i++) if (ok[i]) ok_count++;
+            }
+        }
+        free(addrs); free(lens); free(vals16); free(ok);
         freeze_list_save(&list, fpath);
-        fprintf(out, "Da sua %zu/%zu muc trong Editor thanh %s\n", ok_count, list.count, tokens[1]);
+        fprintf(out, "Da sua %zu/%zu muc trong Editor thanh %s\n", ok_count, cnt, tokens[1]);
         freeze_list_free(&list);
 
     } else if (strcmp(cmd, "freeze_start") == 0) {
@@ -937,7 +1016,8 @@ static void handle_command(int pid, ScanState *state, char *line, FILE *out) {
 
     } else if (strcmp(cmd, "engine_status") == 0) {
         if (kpm_is_available()) {
-            fprintf(out, "ENGINE_OK mode=KERNEL_KPM desc=%s\n", kpm_status_string());
+            fprintf(out, "ENGINE_OK mode=KERNEL_KPM fsnotify=%d desc=%s\n",
+                    kpm_fsnotify_is_active(), kpm_status_string());
         } else {
             fprintf(out, "ENGINE_ERR mode=KPM_NOT_LOADED desc=%s\n", kpm_status_string());
         }
@@ -964,6 +1044,9 @@ static void protect_daemon_process(void) {
 
 void daemon_run(int pid) {
     protect_daemon_process();
+    if (kpm_is_available()) {
+        (void)kpm_fsnotify_enable_uid((uint32_t)getuid());
+    }
 
     char token[TOKEN_BYTES * 2 + 1];
     generate_token_hex(token);

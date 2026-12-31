@@ -280,7 +280,7 @@ static int ptrace_remote_call(int pid, const char *fn_label, uint64_t func_addr,
     }
 
     MemMap code_map;
-    int have_map = (mem_map_load(pid, &code_map) == 0);
+    int have_map = (mem_map_load_named(pid, &code_map) == 0);
     if (have_map) {
         int in_code = is_addr_in_code(&code_map, func_addr);
         if (!in_code) {
@@ -847,8 +847,8 @@ int ptrace_inject_so(int pid, const char *so_path, const char *init_sym,
     }
 
     MemMap map;
-    if (mem_map_load(pid, &map) != 0) {
-        snprintf(errbuf, errsz, "Khong doc duoc /proc/%d/maps", pid);
+    if (mem_map_load_named(pid, &map) != 0) {
+        snprintf(errbuf, errsz, "Khong doc duoc vung nho PID %d", pid);
         return -1;
     }
     if (check_target_abi_matches(&map, errbuf, errsz) != 0) {
@@ -1199,7 +1199,7 @@ static uint64_t find_elf_export_in_remote_lib(int pid, uint64_t base, const char
 
 static uint64_t find_loaded_lib_base_by_substr(int pid, const char *so_substr) {
     MemMap map;
-    if (mem_map_load(pid, &map) != 0) return 0;
+    if (mem_map_load_named(pid, &map) != 0) return 0;
     uint64_t off0_exec = 0, any_exec = 0;
     uint64_t off0_noexec = 0, any_noexec = 0;
     for (size_t i = 0; i < map.count; i++) {

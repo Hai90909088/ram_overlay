@@ -60,7 +60,7 @@ static uint64_t find_speed_ctrl_addr(int pid, uint64_t cached) {
     }
 
     MemMap map;
-    if (mem_map_load(pid, &map) != 0) return 0;
+    if (mem_map_load_named(pid, &map) != 0) return 0;
 
     uint64_t found = 0;
     for (size_t i = 0; i < map.count && !found; i++) {
