@@ -481,201 +481,187 @@ fun MemoryTab(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        // Matches Panel
+        // Matches Controls Header
         Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
+            modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(10.dp),
             color = RdColors.BgCard,
             border = BorderStroke(1.dp, RdColors.Border)
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+                    Text(
+                        text = state.resultsCountText,
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = RdColors.AccentCyan,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    LiveBadgePill(
+                        liveEnabled = state.liveAutoRefresh,
+                        onClick = onToggleLive
+                    )
+                    Box(
+                        modifier = Modifier
+                            .padding(start = 4.dp)
+                            .size(24.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable(onClick = onRefreshResults),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = state.resultsCountText,
-                            fontFamily = JetBrainsMonoFontFamily,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = RdColors.AccentCyan,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        LiveBadgePill(
-                            liveEnabled = state.liveAutoRefresh,
-                            onClick = onToggleLive
-                        )
-                        Box(
-                            modifier = Modifier
-                                .padding(start = 4.dp)
-                                .size(24.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable(onClick = onRefreshResults),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "↻",
-                                color = RdColors.TextSecondary,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(5.dp))
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(30.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        OverlayActionButton(
-                            text = "Edit All",
-                            onClick = onEditAll,
-                            modifier = Modifier.weight(0.8f),
-                            height = 30.dp,
-                            containerColor = RdColors.BgInput,
-                            contentColor = RdColors.AccentAmber,
-                            fontSize = 10.sp
-                        )
-                        OverlayActionButton(
-                            text = "Copy cùng ô nhớ",
-                            onClick = onCopySameCell,
-                            enabled = !state.copySameCellBusy,
-                            modifier = Modifier.weight(1.2f),
-                            height = 30.dp,
-                            containerColor = RdColors.TealActive,
-                            contentColor = RdColors.AccentCyan,
-                            borderColor = RdColors.TealBorder,
-                            fontSize = 10.sp
-                        )
-                        OverlayActionButton(
-                            text = "Copy toàn bộ",
-                            onClick = onCopyAll,
-                            enabled = !state.copyAllBusy,
-                            modifier = Modifier.weight(1f),
-                            height = 30.dp,
-                            containerColor = RdColors.BgInput,
-                            contentColor = RdColors.AccentEmerald,
-                            fontSize = 10.sp
+                            text = "↻",
+                            color = RdColors.TextSecondary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
 
-                HorizontalDivider(color = RdColors.Border, thickness = 1.dp)
+                Spacer(modifier = Modifier.height(5.dp))
 
-                Box(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f)
-                        .padding(6.dp)
+                        .height(30.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    if (state.isWatchActive) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                        ) {
-                            Text(
-                                text = state.watchValuesText,
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontSize = 12.sp,
-                                lineHeight = 17.sp,
-                                color = RdColors.TextMono
-                            )
-                        }
-                        OverlayActionButton(
-                            text = "Dừng theo dõi",
-                            onClick = onStopWatch,
-                            modifier = Modifier.align(Alignment.BottomEnd),
-                            height = 32.dp,
-                            containerColor = RdColors.AccentCyan,
-                            contentColor = RdColors.BgDark,
-                            borderColor = RdColors.AccentCyan,
-                            fontSize = 11.sp
-                        )
-                    } else if (state.scanResults.isEmpty()) {
+                    OverlayActionButton(
+                        text = "Edit All",
+                        onClick = onEditAll,
+                        modifier = Modifier.weight(0.8f),
+                        height = 30.dp,
+                        containerColor = RdColors.BgInput,
+                        contentColor = RdColors.AccentAmber,
+                        fontSize = 10.sp
+                    )
+                    OverlayActionButton(
+                        text = "Copy cùng ô nhớ",
+                        onClick = onCopySameCell,
+                        enabled = !state.copySameCellBusy,
+                        modifier = Modifier.weight(1.2f),
+                        height = 30.dp,
+                        containerColor = RdColors.TealActive,
+                        contentColor = RdColors.AccentCyan,
+                        borderColor = RdColors.TealBorder,
+                        fontSize = 10.sp
+                    )
+                    OverlayActionButton(
+                        text = "Copy toàn bộ",
+                        onClick = onCopyAll,
+                        enabled = !state.copyAllBusy,
+                        modifier = Modifier.weight(1f),
+                        height = 30.dp,
+                        containerColor = RdColors.BgInput,
+                        contentColor = RdColors.AccentEmerald,
+                        fontSize = 10.sp
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        // Transparent Matches Area
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) {
+            if (state.isWatchActive) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(RdColors.BgCard)
+                        .border(1.dp, RdColors.Border, RoundedCornerShape(10.dp))
+                        .padding(10.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        text = state.watchValuesText,
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        color = RdColors.TextMono
+                    )
+                }
+                OverlayActionButton(
+                    text = "Dừng theo dõi",
+                    onClick = onStopWatch,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(6.dp),
+                    height = 32.dp,
+                    containerColor = RdColors.AccentCyan,
+                    contentColor = RdColors.BgDark,
+                    borderColor = RdColors.AccentCyan,
+                    fontSize = 11.sp
+                )
+            } else if (state.scanResults.isNotEmpty()) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    itemsIndexed(
+                        items = state.scanResults,
+                        key = { index, entry -> "$index:${entry.addrHex}:${entry.typeName}" }
+                    ) { _, entry ->
+                        val key = "${entry.addrHex}:${entry.typeName}"
+                        val changed = key in state.changedScanKeys
                         Surface(
-                            modifier = Modifier.align(Alignment.Center),
-                            shape = RoundedCornerShape(10.dp),
-                            color = RdColors.BgInput,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onEntryClick(entry) },
+                            shape = RoundedCornerShape(8.dp),
+                            color = RdColors.BgPanel,
                             border = BorderStroke(1.dp, RdColors.Border)
                         ) {
-                            Text(
-                                text = state.memoryEmptyText,
-                                color = RdColors.TextSecondary,
-                                fontSize = 12.sp,
-                                lineHeight = 17.sp,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                            )
-                        }
-                    } else {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            itemsIndexed(
-                                items = state.scanResults,
-                                key = { index, entry -> "$index:${entry.addrHex}:${entry.typeName}" }
-                            ) { _, entry ->
-                                val key = "${entry.addrHex}:${entry.typeName}"
-                                val changed = key in state.changedScanKeys
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable { onEntryClick(entry) },
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = RdColors.BgPanel,
-                                    border = BorderStroke(1.dp, RdColors.Border)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = entry.addrHex,
-                                                fontFamily = JetBrainsMonoFontFamily,
-                                                fontSize = 11.5.sp,
-                                                color = RdColors.TextMono
-                                            )
-                                            Text(
-                                                text = entry.typeName.ifBlank { "INT" },
-                                                fontFamily = JetBrainsMonoFontFamily,
-                                                fontSize = 10.sp,
-                                                color = RdColors.TextSecondary
-                                            )
-                                        }
-                                        Text(
-                                            text = entry.valueStr,
-                                            fontFamily = JetBrainsMonoFontFamily,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (changed) RdColors.AccentAmber else RdColors.AccentEmerald
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            text = "+",
-                                            color = RdColors.AccentCyan,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = entry.addrHex,
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontSize = 11.5.sp,
+                                        color = RdColors.TextMono
+                                    )
+                                    Text(
+                                        text = entry.typeName.ifBlank { "INT" },
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontSize = 10.sp,
+                                        color = RdColors.TextSecondary
+                                    )
                                 }
+                                Text(
+                                    text = entry.valueStr,
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (changed) RdColors.AccentAmber else RdColors.AccentEmerald
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "+",
+                                    color = RdColors.AccentCyan,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
                     }
@@ -1015,42 +1001,7 @@ fun EditorTab(
                 .fillMaxWidth()
                 .weight(1f)
         ) {
-            if (state.editorEntries.isEmpty()) {
-                Surface(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(horizontal = 16.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    color = RdColors.BgCard,
-                    border = BorderStroke(1.dp, RdColors.Border)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Info,
-                            contentDescription = "Empty",
-                            tint = RdColors.TextSecondary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "No addresses saved yet.",
-                            color = RdColors.TextPrimary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "Tap on results in the Memory tab to add them here.",
-                            color = RdColors.TextSecondary,
-                            fontSize = 11.sp,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
-            } else {
+            if (state.editorEntries.isNotEmpty()) {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
