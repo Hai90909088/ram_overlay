@@ -18,9 +18,11 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
@@ -218,8 +220,9 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
             attachViewTreeOwners(this)
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
-                val state by uiState.collectAsStateWithLifecycle()
-                RamDaemonTheme {
+                CompositionLocalProvider(LocalLifecycleOwner provides overlayLifecycleOwner) {
+                    val state by uiState.collectAsStateWithLifecycle(lifecycleOwner = overlayLifecycleOwner)
+                    RamDaemonTheme {
                     OverlayBubbleContent(
                         state = state,
                         onOrbDown = { rawX, rawY ->
@@ -263,6 +266,7 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
                         onStartHoldTurbo = { startHoldTurbo() },
                         onStopHoldTurbo = { stopHoldTurbo() }
                     )
+                }
                 }
             }
         }
@@ -313,14 +317,16 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
                 false
             }
             setContent {
-                val state by uiState.collectAsStateWithLifecycle()
-                val previewText = state.activeKbField?.let { getFieldText(state, it) }.orEmpty()
-                RamDaemonTheme {
-                    OverlayMenuContent(
-                        state = state,
-                        callbacks = this@FloatingOverlayService,
-                        kbPreviewText = previewText
-                    )
+                CompositionLocalProvider(LocalLifecycleOwner provides overlayLifecycleOwner) {
+                    val state by uiState.collectAsStateWithLifecycle(lifecycleOwner = overlayLifecycleOwner)
+                    val previewText = state.activeKbField?.let { getFieldText(state, it) }.orEmpty()
+                    RamDaemonTheme {
+                        OverlayMenuContent(
+                            state = state,
+                            callbacks = this@FloatingOverlayService,
+                            kbPreviewText = previewText
+                        )
+                    }
                 }
             }
         }

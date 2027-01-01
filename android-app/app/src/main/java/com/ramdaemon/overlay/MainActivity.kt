@@ -7,7 +7,9 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.ramdaemon.overlay.ui.MainScreen
@@ -38,8 +40,9 @@ class MainActivity : ComponentActivity() {
         refreshOverlayButtonState()
 
         setContent {
-            val state by uiState.collectAsStateWithLifecycle()
-            RamDaemonTheme {
+            CompositionLocalProvider(LocalLifecycleOwner provides this@MainActivity) {
+                val state by uiState.collectAsStateWithLifecycle(lifecycleOwner = this@MainActivity)
+                RamDaemonTheme {
                 MainScreen(
                     state = state,
                     onRequestOverlayPermission = { requestOverlayPermission() },
@@ -82,6 +85,7 @@ class MainActivity : ComponentActivity() {
                     },
                     onToggleOverlay = { handleToggleOverlay() }
                 )
+            }
             }
         }
     }
