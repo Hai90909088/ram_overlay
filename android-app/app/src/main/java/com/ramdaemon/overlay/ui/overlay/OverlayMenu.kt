@@ -36,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -175,6 +176,7 @@ fun OverlayMenuContent(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .clipToBounds()
             .background(RdColors.BgMenuTranslucent)
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
@@ -317,15 +319,19 @@ fun OverlayMenuContent(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // 3. Main Body
+            // 3. Main Body — all 5 tabs are preloaded and pre-measured in memory for instant switching
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
+                    .clipToBounds()
             ) {
-                when (state.currentTabIndex) {
-                    0 -> ProcessesTab(
-                        state = state,
+                KeepAliveTab(
+                    isActive = state.currentTabIndex == 0,
+                    state = state
+                ) { tabState ->
+                    ProcessesTab(
+                        state = tabState,
                         onSelectApp = callbacks::onSelectApp,
                         onKillApp = callbacks::onKillApp,
                         onDetachTarget = callbacks::onDetachTarget,
@@ -336,8 +342,13 @@ fun OverlayMenuContent(
                         onRequestSystemFocus = callbacks::onRequestSystemFocus,
                         onRestoreNoFocus = callbacks::onRestoreNoFocus
                     )
-                    1 -> MemoryTab(
-                        state = state,
+                }
+                KeepAliveTab(
+                    isActive = state.currentTabIndex == 1,
+                    state = state
+                ) { tabState ->
+                    MemoryTab(
+                        state = tabState,
                         onResetScan = callbacks::onResetScan,
                         onUndo = callbacks::onUndoScan,
                         onToggleLive = callbacks::onToggleLiveRefresh,
@@ -358,8 +369,13 @@ fun OverlayMenuContent(
                         onRequestSystemFocus = callbacks::onRequestSystemFocus,
                         onRestoreNoFocus = callbacks::onRestoreNoFocus
                     )
-                    2 -> EditorTab(
-                        state = state,
+                }
+                KeepAliveTab(
+                    isActive = state.currentTabIndex == 2,
+                    state = state
+                ) { tabState ->
+                    EditorTab(
+                        state = tabState,
                         onDeleteAll = callbacks::onEditorDeleteAll,
                         onEditAll = callbacks::onOpenBatchEditFromEditor,
                         onFreezeAll = callbacks::onEditorFreezeAll,
@@ -371,8 +387,13 @@ fun OverlayMenuContent(
                         onDeleteEntry = callbacks::onEditorDeleteEntry,
                         onEditorScrollChanged = callbacks::onEditorScrollChanged
                     )
-                    3 -> SpeedTab(
-                        state = state,
+                }
+                KeepAliveTab(
+                    isActive = state.currentTabIndex == 3,
+                    state = state
+                ) { tabState ->
+                    SpeedTab(
+                        state = tabState,
                         onReset1x = callbacks::onSpeedReset1x,
                         onEnableWrap = callbacks::onSpeedEnableWrap,
                         onRefreshStatus = callbacks::onSpeedRefreshStatus,
@@ -394,8 +415,13 @@ fun OverlayMenuContent(
                         onRequestSystemFocus = callbacks::onRequestSystemFocus,
                         onRestoreNoFocus = callbacks::onRestoreNoFocus
                     )
-                    else -> SettingsTab(
-                        state = state,
+                }
+                KeepAliveTab(
+                    isActive = state.currentTabIndex == 4,
+                    state = state
+                ) { tabState ->
+                    SettingsTab(
+                        state = tabState,
                         onToggleSubView = callbacks::onToggleSettingsSubView,
                         onToggleAllRegions = callbacks::onToggleAllRegions,
                         onToggleRegion = callbacks::onToggleRegion,
@@ -420,19 +446,40 @@ fun OverlayMenuContent(
             }
         }
 
-        // Inline Operator Picker Overlay
-        if (state.showOperatorPicker) {
+        // Preloaded Inline Operator Picker Overlay
+        val lastScanOpRef = remember { arrayOf(state.scanOp) }
+        val displayScanOp = if (state.showOperatorPicker) {
+            lastScanOpRef[0] = state.scanOp
+            state.scanOp
+        } else {
+            lastScanOpRef[0]
+        }
+        BufferedOverlayLayer(
+            visible = state.showOperatorPicker,
+            modifier = Modifier.fillMaxSize()
+        ) {
             OperatorPickerOverlay(
-                currentOp = state.scanOp,
+                currentOp = displayScanOp,
                 onSelectOp = callbacks::onSelectScanOp,
                 onDismiss = callbacks::onCloseOperatorPicker
             )
         }
 
-        // Inline Modal Action Sheet
-        if (state.activeSheet != ActiveSheet.NONE) {
+        // Preloaded Inline Modal Action Sheet (all 3 modes buffered inside)
+        val sheetVisible = state.activeSheet != ActiveSheet.NONE
+        val lastSheetStateRef = remember { arrayOf(state) }
+        val displaySheetState = if (sheetVisible) {
+            lastSheetStateRef[0] = state
+            state
+        } else {
+            lastSheetStateRef[0]
+        }
+        BufferedOverlayLayer(
+            visible = sheetVisible,
+            modifier = Modifier.fillMaxSize()
+        ) {
             ActionSheetOverlay(
-                state = state,
+                state = displaySheetState,
                 onDismiss = callbacks::onDismissSheet,
                 onSheetNewValueChange = callbacks::onSheetNewValueChange,
                 onBatchEditValueChange = callbacks::onBatchEditValueChange,
@@ -450,19 +497,57 @@ fun OverlayMenuContent(
             )
         }
 
-        // Docked Built-in Keyboard
+        // Preloaded Docked Built-in Keyboard
+        val lastKbPreviewRef = remember { arrayOf(kbPreviewText) }
+        val lastKbCursorRef = remember { arrayOf(state.kbCursor) }
+        val lastKbModeRef = remember { arrayOf(state.kbMode) }
+        val lastKbShiftRef = remember { arrayOf(state.kbShiftEnabled) }
         if (state.kbVisible) {
+            lastKbPreviewRef[0] = kbPreviewText
+            lastKbCursorRef[0] = state.kbCursor
+            lastKbModeRef[0] = state.kbMode
+            lastKbShiftRef[0] = state.kbShiftEnabled
+        }
+        BufferedOverlayLayer(
+            visible = state.kbVisible,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
             OverlayBuiltInKeyboard(
-                previewText = kbPreviewText,
-                cursorPos = state.kbCursor,
-                kbMode = state.kbMode,
-                shiftEnabled = state.kbShiftEnabled,
+                previewText = lastKbPreviewRef[0],
+                cursorPos = lastKbCursorRef[0],
+                kbMode = lastKbModeRef[0],
+                shiftEnabled = lastKbShiftRef[0],
                 onMoveCursor = callbacks::onKbMoveCursor,
                 onSelectMode = callbacks::onKbSelectMode,
                 onKeyAction = callbacks::onKbKeyAction,
-                onHide = callbacks::onKbHide,
-                modifier = Modifier.align(Alignment.BottomCenter)
+                onHide = callbacks::onKbHide
             )
         }
+    }
+}
+
+@Composable
+private fun KeepAliveTab(
+    isActive: Boolean,
+    state: OverlayUiState,
+    content: @Composable (OverlayUiState) -> Unit
+) {
+    val lastComparableRef = remember { arrayOf(state.copy(currentTabIndex = 0, isMenuVisible = false)) }
+    val lastDisplayedRef = remember { arrayOf(state) }
+    val displayState = if (isActive) {
+        val comparable = state.copy(currentTabIndex = 0, isMenuVisible = false)
+        if (comparable != lastComparableRef[0]) {
+            lastComparableRef[0] = comparable
+            lastDisplayedRef[0] = state
+        }
+        lastDisplayedRef[0]
+    } else {
+        lastDisplayedRef[0]
+    }
+    BufferedOverlayLayer(
+        visible = isActive,
+        modifier = Modifier.fillMaxSize()
+    ) {
+        content(displayState)
     }
 }

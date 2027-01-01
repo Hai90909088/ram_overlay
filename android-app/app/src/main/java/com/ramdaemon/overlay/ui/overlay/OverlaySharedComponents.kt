@@ -1,6 +1,8 @@
 package com.ramdaemon.overlay.ui.overlay
 
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.util.LruCache
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -25,11 +27,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -44,24 +49,79 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
+import androidx.compose.ui.graphics.ImageBitmap
 import com.ramdaemon.overlay.KbFieldId
 import com.ramdaemon.overlay.R
+import java.util.WeakHashMap
 import com.ramdaemon.overlay.ui.theme.JetBrainsMonoFontFamily
 import com.ramdaemon.overlay.ui.theme.RdColors
 import com.ramdaemon.overlay.ui.theme.SpaceGroteskFontFamily
+
+private object AppIconCache {
+    private const val MAX_ICON_PX = 96
+    private const val MAX_ENTRIES = 160
+    private val keyCache = LruCache<String, ImageBitmap>(MAX_ENTRIES)
+    private val drawableCache = WeakHashMap<Drawable, ImageBitmap>()
+
+    fun getOrLoad(drawable: Drawable?, cacheKey: String?): ImageBitmap? {
+        if (drawable == null) return null
+        if (!cacheKey.isNullOrBlank()) {
+            keyCache.get(cacheKey)?.let { return it }
+        }
+        synchronized(drawableCache) {
+            drawableCache[drawable]?.let { return it }
+        }
+        val bitmap = try {
+            if (drawable is BitmapDrawable) {
+                val bmp = drawable.bitmap
+                if (bmp != null && !bmp.isRecycled && maxOf(bmp.width, bmp.height) <= MAX_ICON_PX) {
+                    bmp.asImageBitmap()
+                } else {
+                    renderScaled(drawable)
+                }
+            } else {
+                renderScaled(drawable)
+            }
+        } catch (_: Throwable) {
+            null
+        } ?: return null
+
+        if (!cacheKey.isNullOrBlank()) {
+            keyCache.put(cacheKey, bitmap)
+        }
+        synchronized(drawableCache) {
+            drawableCache[drawable] = bitmap
+        }
+        return bitmap
+    }
+
+    private fun renderScaled(drawable: Drawable): ImageBitmap {
+        val rawW = drawable.intrinsicWidth
+        val rawH = drawable.intrinsicHeight
+        val (w, h) = if (rawW > 0 && rawH > 0) {
+            val maxDim = maxOf(rawW, rawH)
+            if (maxDim > MAX_ICON_PX) {
+                val scale = MAX_ICON_PX.toFloat() / maxDim.toFloat()
+                (rawW * scale).toInt().coerceAtLeast(1) to (rawH * scale).toInt().coerceAtLeast(1)
+            } else {
+                rawW to rawH
+            }
+        } else {
+            MAX_ICON_PX to MAX_ICON_PX
+        }
+        return drawable.toBitmap(width = w, height = h).asImageBitmap()
+    }
+}
 
 @Composable
 fun DrawableAppIcon(
     drawable: Drawable?,
     contentDescription: String?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    cacheKey: String? = null
 ) {
-    val bitmap = remember(drawable) {
-        try {
-            drawable?.toBitmap()?.asImageBitmap()
-        } catch (_: Throwable) {
-            null
-        }
+    val bitmap = remember(drawable, cacheKey) {
+        AppIconCache.getOrLoad(drawable, cacheKey)
     }
     if (bitmap != null) {
         Image(
@@ -273,5 +333,65 @@ fun OverlayActionButton(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+@Composable
+fun BufferedOverlayLayer(
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .then(if (!visible) Modifier.clearAndSetSemantics {} else Modifier)
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                layout(placeable.width, placeable.height) {
+                    if (visible) {
+                        placeable.placeWithLayer(0, 0) {
+                            alpha = 1f
+                        }
+                    } else {
+                        val offX = if (constraints.hasBoundedWidth) constraints.maxWidth + 2000 else 10_000
+                        placeable.placeWithLayer(offX, 0) {
+                            alpha = 0f
+                        }
+                    }
+                }
+            }
+    ) {
+        content()
+    }
+}
+
+@Composable
+fun BufferedSlot(
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .then(if (!visible) Modifier.clearAndSetSemantics {} else Modifier)
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                if (visible) {
+                    layout(placeable.width, placeable.height) {
+                        placeable.placeWithLayer(0, 0) {
+                            alpha = 1f
+                        }
+                    }
+                } else {
+                    layout(0, 0) {
+                        val offX = if (constraints.hasBoundedWidth) constraints.maxWidth + 2000 else 10_000
+                        placeable.placeWithLayer(offX, 0) {
+                            alpha = 0f
+                        }
+                    }
+                }
+            }
+    ) {
+        content()
     }
 }

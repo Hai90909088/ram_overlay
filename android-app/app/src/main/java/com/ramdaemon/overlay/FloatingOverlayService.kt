@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -115,6 +116,12 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
     private var processesLoadJob: Job? = null
     private var isResultsScrolling = false
     private var isEditorScrolling = false
+    private var lastProcessesLoadMs = 0L
+    private var lastResultsFetchMs = 0L
+    private var lastFreezeFetchMs = 0L
+    private var lastSpeedFetchMs = 0L
+    private var lastRegionsFetchMs = 0L
+    private var lastVersionCheckMs = 0L
 
     private val speedPresets = doubleArrayOf(0.1, 1.0, 3.0, 5.0, 10.0, 50.0, 500.0)
     private var currentSpeedRate: Double = 1.0
@@ -359,14 +366,14 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
             if (!existing.isAttachedToWindow) {
                 applyStealthToMenuParams(allowKeyboardFocus = false, menuHidden = initiallyHidden)
                 applyAccessibilityStealth(existing, prefs.antiDetectMenu)
-                existing.visibility = if (initiallyHidden) View.GONE else View.VISIBLE
+                existing.visibility = if (initiallyHidden) View.INVISIBLE else View.VISIBLE
                 windowManager.addView(existing, menuParams)
             }
             return existing
         }
         val v = createFreshMenuView()
         menuComposeView = v
-        v.visibility = if (initiallyHidden) View.GONE else View.VISIBLE
+        v.visibility = if (initiallyHidden) View.INVISIBLE else View.VISIBLE
         applyStealthToMenuParams(allowKeyboardFocus = false, menuHidden = initiallyHidden)
         applyAccessibilityStealth(v, prefs.antiDetectMenu)
         windowManager.addView(v, menuParams)
@@ -396,15 +403,8 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
                 windowManager.updateViewLayout(v, menuParams)
             }
 
-            applyStealthToBubbleParams(menuIsOpen = true)
-            bubbleComposeView?.visibility = View.GONE
-            updateBubbleWindowLayout()
-
-            syncMenuVisibleUi()
-            if (currentTabIndex == 0) {
-                loadProcessesList()
-            }
-            updateLiveRefreshLoop()
+            // Hide bubble visually right away without blocking menu frame with a second WindowManager IPC
+            bubbleComposeView?.visibility = View.INVISIBLE
         } catch (t: Throwable) {
             isMenuVisible = false
             destroyMenuView()
@@ -416,21 +416,37 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
             return
         }
 
-        if (prefs.packageName.isNotBlank() && (prefs.pid <= 0 || prefs.token.isBlank())) {
-            autoResolveAndStart()
-        } else if (prefs.pid > 0 && prefs.token.isNotBlank()) {
-            serviceScope.launch {
-                val ver = RamDaemonClient.sendSocketCommand(prefs.pid, prefs.token, "version")
-                if (!ver.ok || !RamDaemonClient.isValidDaemonVersion(ver.output)) {
-                    autoResolveAndStart()
-                } else {
-                    syncHeaderAndFields(true)
-                    when (currentTabIndex) {
-                        1 -> refreshResults()
-                        2 -> refreshFreezeList()
-                        3 -> refreshSpeedStatus()
+        mainHandler.post {
+            if (!isRunning || !isMenuVisible) return@post
+            applyStealthToBubbleParams(menuIsOpen = true)
+            updateBubbleWindowLayout()
+            syncMenuVisibleUi()
+
+            val now = SystemClock.elapsedRealtime()
+            if (currentTabIndex == 0 && (allProcesses.isEmpty() || now - lastProcessesLoadMs > 15_000L)) {
+                loadProcessesList()
+            }
+            updateLiveRefreshLoop()
+
+            if (prefs.packageName.isNotBlank() && (prefs.pid <= 0 || prefs.token.isBlank())) {
+                autoResolveAndStart()
+            } else if (prefs.pid > 0 && prefs.token.isNotBlank() && now - lastVersionCheckMs > 5_000L) {
+                lastVersionCheckMs = now
+                serviceScope.launch {
+                    val ver = RamDaemonClient.sendSocketCommand(prefs.pid, prefs.token, "version")
+                    if (!ver.ok || !RamDaemonClient.isValidDaemonVersion(ver.output)) {
+                        lastVersionCheckMs = 0L
+                        autoResolveAndStart()
+                    } else {
+                        syncHeaderAndFields(true)
+                        val innerNow = SystemClock.elapsedRealtime()
+                        when (currentTabIndex) {
+                            1 -> if (scanResults.isEmpty() || innerNow - lastResultsFetchMs > 5_000L) refreshResults()
+                            2 -> if (editorEntries.isEmpty() || innerNow - lastFreezeFetchMs > 5_000L) refreshFreezeList()
+                            3 -> if (innerNow - lastSpeedFetchMs > 5_000L) refreshSpeedStatus()
+                        }
+                        updateLiveRefreshLoop()
                     }
-                    updateLiveRefreshLoop()
                 }
             }
         }
@@ -443,14 +459,20 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
         isMenuVisible = false
         activeSheet = ActiveSheet.NONE
 
-        uiState.update {
-            it.copy(
-                isMenuVisible = false,
-                kbVisible = false,
-                activeKbField = null,
-                showOperatorPicker = false,
-                activeSheet = ActiveSheet.NONE
-            )
+        uiState.update { st ->
+            if (!st.isMenuVisible && !st.kbVisible && st.activeKbField == null &&
+                !st.showOperatorPicker && st.activeSheet == ActiveSheet.NONE
+            ) {
+                st
+            } else {
+                st.copy(
+                    isMenuVisible = false,
+                    kbVisible = false,
+                    activeKbField = null,
+                    showOperatorPicker = false,
+                    activeSheet = ActiveSheet.NONE
+                )
+            }
         }
 
         applyStealthToBubbleParams(menuIsOpen = false)
@@ -458,7 +480,7 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
         updateBubbleWindowLayout()
 
         menuComposeView?.let { v ->
-            v.visibility = View.GONE
+            v.visibility = View.INVISIBLE
             applyStealthToMenuParams(allowKeyboardFocus = false, menuHidden = true)
             if (v.isAttachedToWindow) {
                 try {
@@ -474,6 +496,8 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
     override fun onMinimize() = hideMenu()
 
     override fun onSelectTab(index: Int) {
+        if (currentTabIndex == 1 && index != 1) isResultsScrolling = false
+        if (currentTabIndex == 2 && index != 2) isEditorScrolling = false
         currentTabIndex = index
         uiState.update {
             it.copy(
@@ -482,12 +506,31 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
                 activeKbField = null
             )
         }
+        val now = SystemClock.elapsedRealtime()
         when (index) {
-            0 -> loadProcessesList()
-            1 -> if (prefs.pid > 0 && prefs.token.isNotBlank()) refreshResults()
-            2 -> if (prefs.pid > 0 && prefs.token.isNotBlank()) refreshFreezeList()
-            3 -> if (prefs.pid > 0 && prefs.token.isNotBlank()) refreshSpeedStatus() else refreshSpeedUiState()
-            4 -> if (!showingScanEngineSettings) refreshRegionSizesFromDaemon()
+            0 -> if (allProcesses.isEmpty() || now - lastProcessesLoadMs > 15_000L) {
+                loadProcessesList()
+            }
+            1 -> if (prefs.pid > 0 && prefs.token.isNotBlank() &&
+                (scanResults.isEmpty() || now - lastResultsFetchMs > 5_000L)
+            ) {
+                refreshResults()
+            }
+            2 -> if (prefs.pid > 0 && prefs.token.isNotBlank() &&
+                (editorEntries.isEmpty() || now - lastFreezeFetchMs > 5_000L)
+            ) {
+                refreshFreezeList()
+            }
+            3 -> if (prefs.pid > 0 && prefs.token.isNotBlank()) {
+                if (now - lastSpeedFetchMs > 5_000L) refreshSpeedStatus() else refreshSpeedUiState()
+            } else {
+                refreshSpeedUiState()
+            }
+            4 -> if (!showingScanEngineSettings &&
+                (cachedRegionSizes.isEmpty() || now - lastRegionsFetchMs > 15_000L)
+            ) {
+                refreshRegionSizesFromDaemon()
+            }
         }
         updateLiveRefreshLoop()
     }
@@ -635,6 +678,11 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
                 attachedPid = item.pid
             )
         }
+        lastResultsFetchMs = 0L
+        lastFreezeFetchMs = 0L
+        lastSpeedFetchMs = 0L
+        lastRegionsFetchMs = 0L
+        lastVersionCheckMs = 0L
         restoreMenuNoFocus()
         autoResolveAndStart()
     }
@@ -677,6 +725,11 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
                 attachedIcon = null
             )
         }
+        lastResultsFetchMs = 0L
+        lastFreezeFetchMs = 0L
+        lastSpeedFetchMs = 0L
+        lastRegionsFetchMs = 0L
+        lastVersionCheckMs = 0L
         syncHeaderAndFields(false)
     }
 
@@ -691,6 +744,7 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
     }
 
     private fun loadProcessesList() {
+        lastProcessesLoadMs = SystemClock.elapsedRealtime()
         processesLoadJob?.cancel()
         processesLoadJob = serviceScope.launch {
             val apps = UserAppHelper.loadRunningApps(
@@ -698,6 +752,7 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
                 useRoot = prefs.useRoot
             )
             allProcesses = apps
+            lastProcessesLoadMs = SystemClock.elapsedRealtime()
             uiState.update { it.copy(allProcesses = apps) }
         }
     }
@@ -1377,6 +1432,7 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
             refreshSpeedUiState()
             return
         }
+        lastSpeedFetchMs = SystemClock.elapsedRealtime()
         serviceScope.launch {
             val reply = RamDaemonClient.sendSocketCommand(prefs.pid, prefs.token, "speed_status")
             if (reply.ok) {
@@ -1387,6 +1443,7 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
                     if (parsed.clockActive || parsed.boundActive) {
                         currentSpeedRate = parsed.rate
                     }
+                    lastSpeedFetchMs = SystemClock.elapsedRealtime()
                     refreshSpeedUiState()
                 }
             }
@@ -1670,10 +1727,12 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
 
     private fun refreshRegionSizesFromDaemon() {
         if (prefs.pid > 0 && prefs.token.isNotBlank()) {
+            lastRegionsFetchMs = SystemClock.elapsedRealtime()
             serviceScope.launch {
                 val reply = RamDaemonClient.sendSocketCommand(prefs.pid, prefs.token, "regions_info")
                 if (reply.ok) {
                     cachedRegionSizes = RamDaemonClient.parseRegionSizes(reply.output)
+                    lastRegionsFetchMs = SystemClock.elapsedRealtime()
                     uiState.update { it.copy(regionSizes = cachedRegionSizes) }
                 }
             }
@@ -2024,7 +2083,9 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
     }
 
     private fun refreshResults() {
+        lastResultsFetchMs = SystemClock.elapsedRealtime()
         runDaemonCommand("results") { output ->
+            lastResultsFetchMs = SystemClock.elapsedRealtime()
             applyResultsOutput(output, highlightChanges = false)
             updateLiveRefreshLoop()
         }
@@ -2068,7 +2129,9 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
     }
 
     private fun refreshFreezeList() {
+        lastFreezeFetchMs = SystemClock.elapsedRealtime()
         runDaemonCommand("freeze_list") { output ->
+            lastFreezeFetchMs = SystemClock.elapsedRealtime()
             applyFreezeListOutput(output, highlightChanges = false)
             updateLiveRefreshLoop()
         }

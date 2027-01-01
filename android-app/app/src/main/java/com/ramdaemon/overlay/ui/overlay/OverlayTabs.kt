@@ -46,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -146,7 +147,8 @@ fun ProcessesTab(
                     DrawableAppIcon(
                         drawable = state.attachedIcon,
                         contentDescription = "App icon",
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(22.dp),
+                        cacheKey = state.attachedPackage
                     )
                 }
 
@@ -159,28 +161,10 @@ fun ProcessesTab(
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
+                    modifier = Modifier.weight(1f)
                 )
 
                 Spacer(modifier = Modifier.width(6.dp))
-
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(RdColors.EmeraldBg)
-                        .border(1.dp, RdColors.AccentEmerald.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = if (state.attachedPid > 0) "PID ${state.attachedPid}" else "NONE",
-                        fontFamily = JetBrainsMonoFontFamily,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = RdColors.AccentEmerald
-                    )
-                }
-
-                Spacer(modifier = Modifier.weight(1f))
 
                 Box(
                     modifier = Modifier
@@ -260,7 +244,9 @@ fun ProcessesTab(
 
         // Filter Pills: ALL | USER
         val allCount = state.allProcesses.size
-        val userCount = state.allProcesses.count { !it.isSystemApp }
+        val userCount = remember(state.allProcesses) {
+            state.allProcesses.count { !it.isSystemApp }
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -339,7 +325,8 @@ fun ProcessesTab(
                             DrawableAppIcon(
                                 drawable = item.icon,
                                 contentDescription = item.appName,
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(32.dp),
+                                cacheKey = item.packageName
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
@@ -1861,12 +1848,20 @@ fun SettingsTab(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        if (!state.showingScanEngineSettings) {
-            // Sub-view A: Memory Regions List
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .clipToBounds()
+        ) {
+            // Sub-view A: Memory Regions List (buffered)
+            BufferedOverlayLayer(
+                visible = !state.showingScanEngineSettings,
+                modifier = Modifier.fillMaxSize()
+            ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
+                    .fillMaxSize()
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
@@ -1934,12 +1929,15 @@ fun SettingsTab(
                     containerColor = RdColors.BgCard
                 )
             }
-        } else {
-            // Sub-view B: Scan Engine & Overlay Settings
+            }
+            // Sub-view B: Scan Engine & Overlay Settings (buffered)
+            BufferedOverlayLayer(
+                visible = state.showingScanEngineSettings,
+                modifier = Modifier.fillMaxSize()
+            ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
+                    .fillMaxSize()
                     .verticalScroll(rememberScrollState())
             ) {
                 Text(
@@ -2128,6 +2126,7 @@ fun SettingsTab(
                     contentColor = RdColors.AccentRed,
                     fontSize = 11.5.sp
                 )
+            }
             }
         }
     }

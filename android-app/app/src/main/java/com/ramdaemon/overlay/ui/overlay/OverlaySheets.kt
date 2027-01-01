@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -222,8 +223,16 @@ fun ActionSheetOverlay(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                when (state.activeSheet) {
-                    ActiveSheet.EDIT_SINGLE -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clipToBounds()
+                ) {
+                    BufferedSlot(
+                        visible = state.activeSheet == ActiveSheet.EDIT_SINGLE,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
                         OverlayTextField(
                             fieldId = KbFieldId.SHEET_NEW_VALUE,
                             value = state.sheetNewValue,
@@ -295,9 +304,14 @@ fun ActionSheetOverlay(
                             contentColor = RdColors.TextSecondary,
                             fontSize = 12.sp
                         )
+                        }
                     }
 
-                    ActiveSheet.BATCH_EDIT -> {
+                    BufferedSlot(
+                        visible = state.activeSheet == ActiveSheet.BATCH_EDIT,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
                         OverlayTextField(
                             fieldId = KbFieldId.BATCH_EDIT_VALUE,
                             value = state.batchEditValue,
@@ -334,9 +348,14 @@ fun ActionSheetOverlay(
                             contentColor = RdColors.TextSecondary,
                             fontSize = 12.sp
                         )
+                        }
                     }
 
-                    ActiveSheet.DATA_TYPES -> {
+                    BufferedSlot(
+                        visible = state.activeSheet == ActiveSheet.DATA_TYPES,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -496,9 +515,8 @@ fun ActionSheetOverlay(
                                 )
                             }
                         }
+                        }
                     }
-
-                    ActiveSheet.NONE -> {}
                 }
             }
         }
