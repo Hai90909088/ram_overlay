@@ -26,10 +26,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Tune
+import com.ramdaemon.overlay.ui.theme.AppIcons
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -753,7 +752,7 @@ fun MemoryTab(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Lightbulb,
+                        imageVector = AppIcons.Lightbulb,
                         contentDescription = "Hint",
                         tint = RdColors.AccentCyan,
                         modifier = Modifier.size(13.dp)
@@ -802,7 +801,7 @@ fun MemoryTab(
                                 modifier = Modifier.weight(1f)
                             )
                             Icon(
-                                imageVector = Icons.Rounded.Tune,
+                                imageVector = AppIcons.Tune,
                                 contentDescription = "Types",
                                 tint = RdColors.AccentCyan,
                                 modifier = Modifier.size(14.dp)
@@ -1830,7 +1829,7 @@ fun SettingsTab(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Tune,
+                        imageVector = AppIcons.Tune,
                         contentDescription = "Scan Engine",
                         tint = RdColors.AccentCyan,
                         modifier = Modifier.size(12.dp)

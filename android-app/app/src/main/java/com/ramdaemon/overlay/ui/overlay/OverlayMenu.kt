@@ -23,11 +23,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.BookmarkBorder
-import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Speed
+import com.ramdaemon.overlay.ui.theme.AppIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -160,10 +157,10 @@ private data class TabDef(
 )
 
 private val OVERLAY_TABS = listOf(
-    TabDef(0, "Apps", Icons.Rounded.Apps),
-    TabDef(1, "Scan", Icons.Rounded.Memory),
-    TabDef(2, "Editor", Icons.Rounded.BookmarkBorder),
-    TabDef(3, "Speed", Icons.Rounded.Speed),
+    TabDef(0, "Apps", AppIcons.Apps),
+    TabDef(1, "Scan", AppIcons.Memory),
+    TabDef(2, "Editor", AppIcons.BookmarkBorder),
+    TabDef(3, "Speed", AppIcons.Speed),
     TabDef(4, "More", Icons.Rounded.Settings)
 )
 

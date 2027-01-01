@@ -30,11 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.PowerSettingsNew
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.WarningAmber
+import com.ramdaemon.overlay.ui.theme.AppIcons
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -174,7 +170,7 @@ fun MainScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Layers,
+                            imageVector = AppIcons.Layers,
                             contentDescription = null,
                             tint = RdColors.AccentCyan,
                             modifier = Modifier.size(18.dp)
@@ -196,7 +192,7 @@ fun MainScreen(
                             imageVector = if (state.overlayPermissionGranted) {
                                 Icons.Rounded.CheckCircle
                             } else {
-                                Icons.Rounded.WarningAmber
+                                AppIcons.WarningAmber
                             },
                             contentDescription = null,
                             tint = if (state.overlayPermissionGranted) {
@@ -273,7 +269,7 @@ fun MainScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Tune,
+                                    imageVector = AppIcons.Tune,
                                     contentDescription = null,
                                     tint = RdColors.AccentCyan,
                                     modifier = Modifier.size(18.dp)
@@ -337,7 +333,7 @@ fun MainScreen(
                         modifier = Modifier.padding(bottom = 4.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Security,
+                            imageVector = AppIcons.Security,
                             contentDescription = null,
                             tint = RdColors.AccentCyan,
                             modifier = Modifier.size(18.dp)
@@ -419,7 +415,7 @@ fun MainScreen(
                         )
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.PowerSettingsNew,
+                            imageVector = AppIcons.PowerSettingsNew,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
