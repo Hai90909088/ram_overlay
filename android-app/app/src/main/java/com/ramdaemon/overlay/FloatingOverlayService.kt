@@ -1802,7 +1802,12 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
     }
 
     private fun openDataTypesSheet() {
-        val savedSet = getSelectedDataTypesList().map { normalizeTypeForSheetCheckbox(it) }.toMutableSet()
+        val allowedKeys = ALL_DATA_TYPES.map { it.key }.toSet()
+        val savedSet = getSelectedDataTypesList()
+            .map { normalizeTypeForSheetCheckbox(it) }
+            .filter { it in allowedKeys }
+            .ifEmpty { listOf("INT") }
+            .toMutableSet()
         draftDataTypes = savedSet
         activeSheet = ActiveSheet.DATA_TYPES
         uiState.update {
@@ -1811,7 +1816,7 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
                 sheetTitle = "Select Data Types",
                 sheetSub = "Chọn kiểu dữ liệu tìm kiếm",
                 draftDataTypes = savedSet.toSet(),
-                dataTypesCountText = "${savedSet.size} / 10 selected"
+                dataTypesCountText = "${savedSet.size} / ${ALL_DATA_TYPES.size} selected"
             )
         }
     }
@@ -1923,7 +1928,7 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
         uiState.update {
             it.copy(
                 draftDataTypes = draftDataTypes.toSet(),
-                dataTypesCountText = "${draftDataTypes.size} / 10 selected"
+                dataTypesCountText = "${draftDataTypes.size} / ${ALL_DATA_TYPES.size} selected"
             )
         }
     }
@@ -1933,7 +1938,7 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
         uiState.update {
             it.copy(
                 draftDataTypes = draftDataTypes.toSet(),
-                dataTypesCountText = "${draftDataTypes.size} / 10 selected"
+                dataTypesCountText = "${draftDataTypes.size} / ${ALL_DATA_TYPES.size} selected"
             )
         }
     }
@@ -1987,12 +1992,18 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
     }
 
     private fun getSelectedDataTypesList(): List<String> {
+        val allowedKeys = ALL_DATA_TYPES.map { it.key }.toSet()
         val list = prefs.selectedTypesCsv
             .split(",")
             .map { normalizeTypeForScan(it) }
-            .filter { it.isNotEmpty() }
+            .filter { it in allowedKeys }
             .distinct()
-        return if (list.isEmpty()) listOf(normalizeTypeForScan(prefs.selectedType)) else list
+        return if (list.isEmpty()) {
+            val fallback = normalizeTypeForScan(prefs.selectedType)
+            if (fallback in allowedKeys) listOf(fallback) else listOf("INT")
+        } else {
+            list
+        }
     }
 
     private fun computeSelectedTypeLabel(): String {
@@ -2000,7 +2011,7 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
         return when {
             types.size == 1 -> "Type: ${types[0]}"
             types.size == 2 -> "Type: ${types[0]}, ${types[1]}"
-            else -> "Type: ${types.size}/10"
+            else -> "Type: ${types.size}/${ALL_DATA_TYPES.size}"
         }
     }
 

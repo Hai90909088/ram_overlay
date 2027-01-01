@@ -84,7 +84,7 @@ data class OverlayUiState(
     val sheetNewValue: String = "",
     val batchEditValue: String = "",
     val draftDataTypes: Set<String> = setOf("INT"),
-    val dataTypesCountText: String = "1 / 10 selected",
+    val dataTypesCountText: String = "1 / 6 selected",
 
     // Built-in keyboard
     val kbVisible: Boolean = false,

@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,13 +14,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -153,7 +149,7 @@ fun ActionSheetOverlay(
     onSelectTypePreset: (Set<String>) -> Unit,
     onConfirmDataTypes: () -> Unit
 ) {
-    BoxWithConstraints(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(RdColors.BgScrim)
@@ -165,8 +161,6 @@ fun ActionSheetOverlay(
             .padding(14.dp),
         contentAlignment = Alignment.Center
     ) {
-        val isLandscape = maxWidth > maxHeight
-        val landscapeListMaxH = (maxHeight - 170.dp).coerceAtLeast(130.dp)
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -371,14 +365,14 @@ fun ActionSheetOverlay(
                             )
                             OverlayActionButton(
                                 text = "INTs",
-                                onClick = { onSelectTypePreset(setOf("BYTE", "SHORT", "INT", "LONG", "OBSCURED_INT")) },
+                                onClick = { onSelectTypePreset(setOf("INT", "LONG", "OBSCURED_INT")) },
                                 modifier = Modifier.weight(1f),
                                 height = 30.dp,
                                 fontSize = 10.sp
                             )
                             OverlayActionButton(
                                 text = "FLOATs",
-                                onClick = { onSelectTypePreset(setOf("FLOAT16", "FLOAT", "DOUBLE", "BIGDOUBLE", "OBSCURED_FLOAT")) },
+                                onClick = { onSelectTypePreset(setOf("FLOAT", "DOUBLE", "OBSCURED_FLOAT")) },
                                 modifier = Modifier.weight(1.2f),
                                 height = 30.dp,
                                 fontSize = 10.sp
@@ -403,17 +397,7 @@ fun ActionSheetOverlay(
                         Spacer(modifier = Modifier.height(6.dp))
 
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .then(
-                                    if (isLandscape) {
-                                        Modifier
-                                            .heightIn(max = landscapeListMaxH)
-                                            .verticalScroll(rememberScrollState())
-                                    } else {
-                                        Modifier
-                                    }
-                                ),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             ALL_DATA_TYPES.chunked(2).forEach { pair ->

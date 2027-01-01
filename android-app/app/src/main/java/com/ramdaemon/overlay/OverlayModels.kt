@@ -59,14 +59,10 @@ val ALL_MEMORY_REGIONS = listOf(
 )
 
 val ALL_DATA_TYPES = listOf(
-    DataTypeDef("BYTE", "1 Byte • 8-bit int"),
-    DataTypeDef("SHORT", "2 Bytes • 16-bit int"),
-    DataTypeDef("FLOAT16", "2 Bytes • Half float"),
     DataTypeDef("INT", "4 Bytes • 32-bit int"),
-    DataTypeDef("LONG", "8 Bytes • 64-bit int"),
     DataTypeDef("FLOAT", "4 Bytes • Single float"),
+    DataTypeDef("LONG", "8 Bytes • 64-bit int"),
     DataTypeDef("DOUBLE", "8 Bytes • Double float"),
-    DataTypeDef("BIGDOUBLE", "16 Bytes • Mantissa/Exp"),
     DataTypeDef("OBSCURED_INT", "8 Bytes • XOR-Pair Int"),
     DataTypeDef("OBSCURED_FLOAT", "8 Bytes • XOR-Pair Float")
 )
