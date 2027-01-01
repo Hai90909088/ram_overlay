@@ -114,6 +114,8 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
     private var liveRefreshJob: Job? = null
     private var watchJob: Job? = null
     private var processesLoadJob: Job? = null
+    private var autoResolveJob: Job? = null
+    private var selectionGeneration: Long = 0L
     private var isResultsScrolling = false
     private var isEditorScrolling = false
     private var lastProcessesLoadMs = 0L
@@ -203,6 +205,7 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
         watchJob?.cancel()
         holdTurboJob?.cancel()
         processesLoadJob?.cancel()
+        autoResolveJob?.cancel()
         serviceScope.cancel()
         destroyMenuView()
         try {
@@ -432,8 +435,12 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
                 autoResolveAndStart()
             } else if (prefs.pid > 0 && prefs.token.isNotBlank() && now - lastVersionCheckMs > 5_000L) {
                 lastVersionCheckMs = now
+                val gen = selectionGeneration
+                val checkPid = prefs.pid
+                val checkToken = prefs.token
                 serviceScope.launch {
-                    val ver = RamDaemonClient.sendSocketCommand(prefs.pid, prefs.token, "version")
+                    val ver = RamDaemonClient.sendSocketCommand(checkPid, checkToken, "version")
+                    if (gen != selectionGeneration || !isRunning) return@launch
                     if (!ver.ok || !RamDaemonClient.isValidDaemonVersion(ver.output)) {
                         lastVersionCheckMs = 0L
                         autoResolveAndStart()
@@ -665,17 +672,25 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
     // --- Tab 0: Processes ---
 
     override fun onSelectApp(item: UserAppItem) {
+        autoResolveJob?.cancel()
+        selectionGeneration++
         prefs.packageName = item.packageName
         prefs.pid = item.pid
         prefs.token = ""
+        cachedAttachedPkg = item.packageName
+        cachedAttachedLabel = item.appName
+        cachedAttachedIcon = item.icon
+        resolvingAttachedPkg = null
         val pidStr = if (item.pid > 0) item.pid.toString() else ""
         uiState.update {
             it.copy(
-                overlayPackage = prefs.packageName,
+                overlayPackage = item.packageName,
                 overlayPid = pidStr,
                 overlayToken = "",
-                attachedPackage = prefs.packageName,
-                attachedPid = item.pid
+                attachedPackage = item.packageName,
+                attachedPid = item.pid,
+                attachedLabel = item.appName,
+                attachedIcon = item.icon
             )
         }
         lastResultsFetchMs = 0L
@@ -684,7 +699,7 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
         lastRegionsFetchMs = 0L
         lastVersionCheckMs = 0L
         restoreMenuNoFocus()
-        autoResolveAndStart()
+        autoResolveAndStart(debounceMs = 150L)
     }
 
     override fun onKillApp(item: UserAppItem) {
@@ -692,16 +707,23 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
             val reply = RamDaemonClient.killProcess(prefs.useRoot, item.pid)
             logConsole(reply.output)
             if (reply.ok && prefs.pid == item.pid) {
+                autoResolveJob?.cancel()
+                selectionGeneration++
                 prefs.pid = 0
                 prefs.token = ""
                 prefs.packageName = ""
+                cachedAttachedPkg = null
+                cachedAttachedLabel = ""
+                cachedAttachedIcon = null
                 uiState.update {
                     it.copy(
                         overlayPid = "",
                         overlayToken = "",
                         overlayPackage = "",
                         attachedPid = 0,
-                        attachedPackage = ""
+                        attachedPackage = "",
+                        attachedLabel = "",
+                        attachedIcon = null
                     )
                 }
                 syncHeaderAndFields(false)
@@ -711,9 +733,14 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
     }
 
     override fun onDetachTarget() {
+        autoResolveJob?.cancel()
+        selectionGeneration++
         prefs.packageName = ""
         prefs.pid = 0
         prefs.token = ""
+        cachedAttachedPkg = null
+        cachedAttachedLabel = ""
+        cachedAttachedIcon = null
         uiState.update {
             it.copy(
                 overlayPackage = "",
@@ -1977,17 +2004,26 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
         }
     }
 
-    private fun autoResolveAndStart() {
+    private fun autoResolveAndStart(debounceMs: Long = 0L) {
+        autoResolveJob?.cancel()
+        val gen = ++selectionGeneration
         val pkg = prefs.packageName
         val explicitPid = prefs.pid
-        serviceScope.launch {
+        val useRoot = prefs.useRoot
+        val knownToken = prefs.token
+        autoResolveJob = serviceScope.launch {
+            if (debounceMs > 0L) {
+                delay(debounceMs)
+            }
+            if (gen != selectionGeneration || !isRunning) return@launch
             val res = RamDaemonClient.autoConnectByPackageOrPid(
                 this@FloatingOverlayService,
                 pkg,
                 explicitPid,
-                prefs.useRoot,
-                knownToken = prefs.token
+                useRoot,
+                knownToken = knownToken
             )
+            if (gen != selectionGeneration || !isRunning) return@launch
             if (res.pid > 0 && res.ok) {
                 prefs.pid = res.pid
             } else {
@@ -2148,14 +2184,18 @@ class FloatingOverlayService : Service(), OverlayMenuCallbacks {
     }
 
     private suspend fun reconnectDaemon(forceRestart: Boolean = false): Boolean {
+        val gen = selectionGeneration
+        val pkg = prefs.packageName
+        val pid = prefs.pid
         val res = RamDaemonClient.autoConnectByPackageOrPid(
             this@FloatingOverlayService,
-            prefs.packageName,
-            prefs.pid,
+            pkg,
+            pid,
             prefs.useRoot,
             forceRestart = forceRestart,
             knownToken = prefs.token
         )
+        if (gen != selectionGeneration || !isRunning) return false
         if (res.pid > 0) {
             prefs.pid = res.pid
         }

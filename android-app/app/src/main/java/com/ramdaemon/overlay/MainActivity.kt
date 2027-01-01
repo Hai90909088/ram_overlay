@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var prefs: AppPrefs
     private var diagLoadedForRoot: Boolean? = null
     private var diagJob: Job? = null
+    private var overlaySyncJob: Job? = null
     private var lastBubbleNotifyMs: Long = 0L
 
     private val uiState = MutableStateFlow(MainScreenUiState())
@@ -193,24 +194,38 @@ class MainActivity : ComponentActivity() {
             return
         }
 
-        if (FloatingOverlayService.isRunning) {
+        val shouldStart = !state.overlayRunning
+        overlaySyncJob?.cancel()
+        if (!shouldStart) {
+            uiState.update {
+                it.copy(
+                    overlayRunning = false,
+                    statusText = "Trạng thái: Đã tắt nút nổi"
+                )
+            }
             stopService(Intent(this, FloatingOverlayService::class.java))
-            uiState.update { it.copy(statusText = "Trạng thái: Đã tắt nút nổi") }
         } else {
             prefs.lastOverlayError = ""
+            uiState.update {
+                it.copy(
+                    overlayRunning = true,
+                    statusText = "Trạng thái: Đã bật nút nổi (chọn app & PID trong menu)"
+                )
+            }
             val intent = Intent(this, FloatingOverlayService::class.java)
             try {
                 startService(intent)
-                uiState.update {
-                    it.copy(statusText = "Trạng thái: Đã bật nút nổi (chọn app & PID trong menu)")
-                }
             } catch (e: Exception) {
                 uiState.update {
-                    it.copy(statusText = "Không bật được nút nổi: ${e.message ?: e.javaClass.simpleName}")
+                    it.copy(
+                        overlayRunning = false,
+                        statusText = "Không bật được nút nổi: ${e.message ?: e.javaClass.simpleName}"
+                    )
                 }
+                return
             }
         }
-        lifecycleScope.launch {
+        overlaySyncJob = lifecycleScope.launch {
             delay(350L)
             refreshOverlayButtonState()
         }

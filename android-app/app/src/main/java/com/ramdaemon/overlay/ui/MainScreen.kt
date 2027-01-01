@@ -1,6 +1,4 @@
 package com.ramdaemon.overlay.ui
-
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
@@ -84,10 +82,7 @@ fun MainScreen(
     onAntiDetectChanged: (Boolean) -> Unit,
     onToggleOverlay: () -> Unit
 ) {
-    val toggleBtnColor by animateColorAsState(
-        targetValue = if (state.overlayRunning) RdColors.AccentRed else RdColors.AccentCyan,
-        label = "toggle_btn_color"
-    )
+    val toggleBtnColor = if (state.overlayRunning) RdColors.AccentRed else RdColors.AccentCyan
     val toggleBtnTextColor = if (state.overlayRunning) Color.White else RdColors.BgDark
 
     Scaffold(
