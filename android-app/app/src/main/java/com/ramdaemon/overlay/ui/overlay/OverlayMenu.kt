@@ -256,13 +256,15 @@ fun OverlayMenuContent(
                     modifier = Modifier
                         .size(28.dp)
                         .clip(RoundedCornerShape(8.dp))
+                        .background(RdColors.BgCard)
+                        .border(1.dp, RdColors.Border, RoundedCornerShape(8.dp))
                         .clickable { callbacks.onMinimize() },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "✕",
                         color = RdColors.TextPrimary,
-                        fontSize = 15.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }

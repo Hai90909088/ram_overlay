@@ -4,7 +4,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -16,44 +16,45 @@ import androidx.compose.ui.unit.sp
 import com.ramdaemon.overlay.R
 
 object RdColors {
-    // Same exact alpha values as before, switched to clean white surfaces
-    val BgDark = Color(0xFFF5F7FA)
-    val BgPanel = Color(0xEBFFFFFF)
-    val BgMenuTranslucent = Color(0x88FFFFFF)
-    val BgCard = Color(0xBFFFFFFF)
-    val BgCardSolid = Color(0xFFFFFFFF)
-    val BgCardSelected = Color(0xCCE5E7EB)
-    val BgInput = Color(0xCCF1F5F9)
-    val BgScrim = Color(0xCCE2E8F0)
-    val BubbleBg = Color(0xEEFFFFFF)
+    // Matte dark charcoal + crisp off-white monochrome palette
+    val BgDark = Color(0xFF121417)
+    val BgPanel = Color(0xEC16191F)
+    // Light 26% tint so the app/game running behind stays clearly visible
+    val BgMenuTranslucent = Color(0x420E1014)
+    val BgCard = Color(0xC21A1D23)
+    val BgCardSolid = Color(0xFF1A1D23)
+    val BgCardSelected = Color(0xDC262B34)
+    val BgInput = Color(0xCC13161B)
+    val BgScrim = Color(0x990A0C10)
+    val BubbleBg = Color(0xE6181B20)
 
-    val Border = Color(0x551E293B)
-    val BorderInput = Color(0xFFCBD5E1)
-    val TealActive = Color(0xFFE2E8F0)
-    val TealBorder = Color(0xFF94A3B8)
-    val TealPillBg = Color(0x3364748B)
+    val Border = Color(0x38FFFFFF)
+    val BorderInput = Color(0xFF363C46)
+    val TealActive = Color(0xCC2A2F38)
+    val TealBorder = Color(0xFF4B5563)
+    val TealPillBg = Color(0x2EFFFFFF)
 
-    val AccentCyan = Color(0xFF111827)
-    val CyanBright = Color(0xFF0F172A)
-    val AccentEmerald = Color(0xFF059669)
-    val EmeraldBg = Color(0x26059669)
-    val AccentAmber = Color(0xFFD97706)
+    val AccentCyan = Color(0xFFE5E7EB)
+    val CyanBright = Color(0xFFFFFFFF)
+    val AccentEmerald = Color(0xFF22C55E)
+    val EmeraldBg = Color(0x2622C55E)
+    val AccentAmber = Color(0xFFF59E0B)
     val AccentRed = Color(0xFFDC2626)
-    val AccentBlue = Color(0xFF2563EB)
+    val AccentBlue = Color(0xFF60A5FA)
 
-    val TextPrimary = Color(0xFF0F172A)
-    val TextSecondary = Color(0xFF475569)
-    val TextHint = Color(0xFF64748B)
-    val TextMono = Color(0xFF1E293B)
+    val TextPrimary = Color(0xFFF3F4F6)
+    val TextSecondary = Color(0xFFA1A7B3)
+    val TextHint = Color(0xFF717885)
+    val TextMono = Color(0xFFE5E7EB)
 
-    val KbNormalBg = Color(0xFFFFFFFF)
-    val KbNormalBorder = Color(0xFFCBD5E1)
-    val KbCyanBg = Color(0xFFE2E8F0)
-    val KbCyanBorder = Color(0xFF94A3B8)
-    val KbClearBg = Color(0xFFFEE2E2)
-    val KbClearBorder = Color(0xFFFCA5A5)
-    val KbConfirmBg = Color(0xFF059669)
-    val KbConfirmBorder = Color(0xFF059669)
+    val KbNormalBg = Color(0xFF23272F)
+    val KbNormalBorder = Color(0xFF3A414D)
+    val KbCyanBg = Color(0xFF323844)
+    val KbCyanBorder = Color(0xFF525B6B)
+    val KbClearBg = Color(0xFF3B1B1D)
+    val KbClearBorder = Color(0xFF991B1B)
+    val KbConfirmBg = Color(0xFF16A34A)
+    val KbConfirmBorder = Color(0xFF22C55E)
 }
 
 val SpaceGroteskFontFamily = FontFamily(
@@ -69,7 +70,7 @@ val JetBrainsMonoFontFamily = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.Bold)
 )
 
-private val RamDaemonLightColorScheme = lightColorScheme(
+private val RamDaemonDarkColorScheme = darkColorScheme(
     primary = RdColors.AccentCyan,
     onPrimary = RdColors.BgDark,
     primaryContainer = RdColors.TealActive,
@@ -84,7 +85,7 @@ private val RamDaemonLightColorScheme = lightColorScheme(
     onBackground = RdColors.TextPrimary,
     surface = RdColors.BgCardSolid,
     onSurface = RdColors.TextPrimary,
-    surfaceVariant = RdColors.BgInput,
+    surfaceVariant = RdColors.KbNormalBg,
     onSurfaceVariant = RdColors.TextSecondary,
     outline = RdColors.BorderInput
 )
@@ -143,7 +144,7 @@ val RamDaemonShapes = Shapes(
 @Composable
 fun RamDaemonTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = RamDaemonLightColorScheme,
+        colorScheme = RamDaemonDarkColorScheme,
         typography = RamDaemonTypography,
         shapes = RamDaemonShapes,
         content = content

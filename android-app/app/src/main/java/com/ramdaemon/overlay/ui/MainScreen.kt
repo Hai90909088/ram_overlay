@@ -106,7 +106,7 @@ fun MainScreen(
                     drawRect(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = 0.85f),
+                                Color.White.copy(alpha = 0.04f),
                                 Color.Transparent
                             ),
                             center = Offset(size.width * 0.85f, size.height * 0.08f),
@@ -116,7 +116,7 @@ fun MainScreen(
                     drawRect(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                RdColors.TextHint.copy(alpha = 0.04f),
+                                RdColors.AccentEmerald.copy(alpha = 0.03f),
                                 Color.Transparent
                             ),
                             center = Offset(size.width * 0.12f, size.height * 0.85f),

@@ -620,14 +620,21 @@ fun MemoryTab(
                             fontSize = 11.sp
                         )
                     } else if (state.scanResults.isEmpty()) {
-                        Text(
-                            text = state.memoryEmptyText,
-                            color = RdColors.TextSecondary,
-                            fontSize = 12.sp,
-                            lineHeight = 17.sp,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.align(Alignment.Center)
-                        )
+                        Surface(
+                            modifier = Modifier.align(Alignment.Center),
+                            shape = RoundedCornerShape(10.dp),
+                            color = RdColors.BgInput,
+                            border = BorderStroke(1.dp, RdColors.Border)
+                        ) {
+                            Text(
+                                text = state.memoryEmptyText,
+                                color = RdColors.TextSecondary,
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                            )
+                        }
                     } else {
                         LazyColumn(
                             state = listState,
@@ -960,55 +967,60 @@ fun EditorTab(
         Spacer(modifier = Modifier.height(4.dp))
 
         // 5-Column Table Header
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(26.dp)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(8.dp),
+            color = RdColors.BgCard,
+            border = BorderStroke(1.dp, RdColors.Border)
         ) {
-            Text(
-                text = "Address",
-                color = RdColors.TextPrimary,
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1.35f)
-            )
-            Text(
-                text = "Type",
-                color = RdColors.TextPrimary,
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.weight(0.55f)
-            )
-            Text(
-                text = "Value",
-                color = RdColors.TextPrimary,
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.weight(0.75f)
-            )
-            Text(
-                text = "Freeze",
-                color = RdColors.TextPrimary,
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.weight(0.5f)
-            )
-            Text(
-                text = "Actions",
-                color = RdColors.TextPrimary,
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.End,
-                modifier = Modifier.weight(0.55f)
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(28.dp)
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Address",
+                    color = RdColors.TextPrimary,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1.35f)
+                )
+                Text(
+                    text = "Type",
+                    color = RdColors.TextPrimary,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(0.55f)
+                )
+                Text(
+                    text = "Value",
+                    color = RdColors.TextPrimary,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(0.75f)
+                )
+                Text(
+                    text = "Freeze",
+                    color = RdColors.TextPrimary,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(0.5f)
+                )
+                Text(
+                    text = "Actions",
+                    color = RdColors.TextPrimary,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.weight(0.55f)
+                )
+            }
         }
-
-        HorizontalDivider(color = RdColors.Border, thickness = 1.dp)
 
         Spacer(modifier = Modifier.height(6.dp))
 
@@ -1018,32 +1030,39 @@ fun EditorTab(
                 .weight(1f)
         ) {
             if (state.editorEntries.isEmpty()) {
-                Column(
+                Surface(
                     modifier = Modifier
                         .align(Alignment.Center)
                         .padding(horizontal = 16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    shape = RoundedCornerShape(12.dp),
+                    color = RdColors.BgCard,
+                    border = BorderStroke(1.dp, RdColors.Border)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Info,
-                        contentDescription = "Empty",
-                        tint = RdColors.TextSecondary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "No addresses saved yet.",
-                        color = RdColors.TextSecondary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Tap on results in the Memory tab to add them here.",
-                        color = RdColors.TextSecondary,
-                        fontSize = 11.sp,
-                        textAlign = TextAlign.Center
-                    )
+                    Column(
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Info,
+                            contentDescription = "Empty",
+                            tint = RdColors.TextSecondary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "No addresses saved yet.",
+                            color = RdColors.TextPrimary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Tap on results in the Memory tab to add them here.",
+                            color = RdColors.TextSecondary,
+                            fontSize = 11.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             } else {
                 LazyColumn(
