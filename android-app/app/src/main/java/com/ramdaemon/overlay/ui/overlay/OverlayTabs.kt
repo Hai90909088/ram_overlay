@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,7 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -312,10 +313,10 @@ fun ProcessesTab(
                     .fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                items(
+                itemsIndexed(
                     items = filteredProcesses,
-                    key = { "${it.packageName}:${it.pid}" }
-                ) { item ->
+                    key = { index, item -> "$index:${item.packageName}:${item.pid}" }
+                ) { _, item ->
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -627,10 +628,10 @@ fun MemoryTab(
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            items(
+                            itemsIndexed(
                                 items = state.scanResults,
-                                key = { "${it.addrHex}:${it.typeName}" }
-                            ) { entry ->
+                                key = { index, entry -> "$index:${entry.addrHex}:${entry.typeName}" }
+                            ) { _, entry ->
                                 val key = "${entry.addrHex}:${entry.typeName}"
                                 val changed = key in state.changedScanKeys
                                 Surface(
@@ -1044,10 +1045,10 @@ fun EditorTab(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    items(
+                    itemsIndexed(
                         items = state.editorEntries,
-                        key = { "${it.addrHex}:${it.typeName}" }
-                    ) { entry ->
+                        key = { index, entry -> "$index:${entry.addrHex}:${entry.typeName}" }
+                    ) { _, entry ->
                         val key = "${entry.addrHex}:${entry.typeName}"
                         val changed = key in state.changedEditorKeys
                         Surface(
@@ -1184,406 +1185,455 @@ fun SpeedTab(
     val displayRate = state.speedPreviewRate ?: state.currentSpeedRate
     val displayLabel = formatSpeedRateLabel(displayRate)
     val (tierName, tierColor) = speedTierInfo(displayRate)
+    val scrollState = rememberScrollState()
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(bottom = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        // Hero Speedometer Cockpit Card
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            color = RdColors.BgCardSelected,
-            border = BorderStroke(1.dp, RdColors.TealBorder)
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isLandscape = maxWidth > maxHeight
+        val compact = !isLandscape
+        val tight = compact && maxHeight < 580.dp
+
+        val cardSpacing = when {
+            tight -> 4.dp
+            compact -> 6.dp
+            else -> 8.dp
+        }
+        val heroPadV = if (tight) 7.dp else if (compact) 9.dp else 12.dp
+        val cardPadV = if (tight) 6.dp else if (compact) 8.dp else 10.dp
+        val btnHeight = if (tight) 30.dp else if (compact) 32.dp else 34.dp
+        val presetRow1H = if (tight) 32.dp else if (compact) 35.dp else 40.dp
+        val presetRow2H = if (tight) 34.dp else if (compact) 38.dp else 44.dp
+        val sliderRowH = if (tight) 28.dp else if (compact) 30.dp else 34.dp
+        val inputRowH = if (tight) 32.dp else if (compact) 34.dp else 36.dp
+        val checkPadV = if (compact) 2.dp else 4.dp
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (isLandscape) {
+                        Modifier
+                            .verticalScroll(scrollState)
+                            .padding(bottom = 8.dp)
+                    } else {
+                        Modifier
+                    }
+                ),
+            verticalArrangement = Arrangement.spacedBy(cardSpacing)
         ) {
-            Column(modifier = Modifier.padding(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "⚡ TURBO SPEED ENGINE",
-                        fontFamily = JetBrainsMonoFontFamily,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = RdColors.AccentCyan,
-                        modifier = Modifier.weight(1f)
+            // Hero Speedometer Cockpit Card
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                color = RdColors.BgCardSelected,
+                border = BorderStroke(1.dp, RdColors.TealBorder)
+            ) {
+                Column(
+                    modifier = Modifier.padding(
+                        horizontal = if (compact) 10.dp else 12.dp,
+                        vertical = heroPadV
                     )
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(tierColor.copy(alpha = 0.16f))
-                            .border(1.dp, tierColor.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = tierName,
+                            text = "⚡ TURBO SPEED ENGINE",
                             fontFamily = JetBrainsMonoFontFamily,
-                            fontSize = 9.5.sp,
+                            fontSize = if (compact) 10.5.sp else 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = tierColor
+                            color = RdColors.AccentCyan,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(tierColor.copy(alpha = 0.16f))
+                                .border(1.dp, tierColor.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = tierName,
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = tierColor
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(if (compact) 2.dp else 4.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = displayLabel,
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontSize = if (tight) 26.sp else if (compact) 29.sp else 34.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = tierColor,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OverlayActionButton(
+                            text = "↺ Reset 1x",
+                            onClick = onReset1x,
+                            height = btnHeight,
+                            containerColor = RdColors.BgInput,
+                            contentColor = RdColors.AccentAmber,
+                            fontSize = 11.sp
                         )
                     }
-                }
 
-                Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
                     Text(
-                        text = displayLabel,
+                        text = state.speedTelemetryText,
                         fontFamily = JetBrainsMonoFontFamily,
-                        fontSize = 34.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = tierColor,
-                        modifier = Modifier.weight(1f)
+                        fontSize = if (compact) 9.5.sp else 10.sp,
+                        color = RdColors.TextSecondary,
+                        maxLines = if (compact) 1 else 2,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    OverlayActionButton(
-                        text = "↺ Reset 1x",
-                        onClick = onReset1x,
-                        height = 34.dp,
-                        containerColor = RdColors.BgInput,
-                        contentColor = RdColors.AccentAmber,
-                        fontSize = 11.sp
-                    )
-                }
 
-                Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(if (compact) 5.dp else 8.dp))
 
-                Text(
-                    text = state.speedTelemetryText,
-                    fontFamily = JetBrainsMonoFontFamily,
-                    fontSize = 10.sp,
-                    color = RdColors.TextSecondary
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(34.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    OverlayActionButton(
-                        text = "⚡ Tiêm nóng Speed Engine",
-                        onClick = onEnableWrap,
-                        enabled = !state.isSpeedInjectBusy,
-                        modifier = Modifier.weight(1.5f),
-                        height = 34.dp,
-                        containerColor = RdColors.AccentCyan,
-                        contentColor = RdColors.BgDark,
-                        borderColor = RdColors.AccentCyan,
-                        fontSize = 11.sp
-                    )
-                    OverlayActionButton(
-                        text = "↻",
-                        onClick = onRefreshStatus,
-                        modifier = Modifier.width(36.dp),
-                        height = 34.dp,
-                        containerColor = RdColors.BgInput,
-                        contentColor = RdColors.AccentCyan,
-                        fontSize = 14.sp
-                    )
-                    OverlayActionButton(
-                        text = "Tắt Hook",
-                        onClick = onDisableWrap,
-                        enabled = !state.isSpeedInjectBusy,
-                        height = 34.dp,
-                        containerColor = RdColors.BgInput,
-                        contentColor = RdColors.AccentRed,
-                        fontSize = 10.5.sp
-                    )
-                }
-            }
-        }
-
-        // Presets + Slider + Custom input Card
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(10.dp),
-            color = RdColors.BgCard,
-            border = BorderStroke(1.dp, RdColors.Border)
-        ) {
-            Column(modifier = Modifier.padding(10.dp)) {
-                Text(
-                    text = "MỨC TỐC ĐỘ NHANH (0.1x → 500x)",
-                    fontFamily = JetBrainsMonoFontFamily,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = RdColors.TextSecondary
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(40.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    SpeedPresetButton("0.1x", 0.1, state.currentSpeedRate, RdColors.AccentBlue, Modifier.weight(1f)) {
-                        onApplyRate(0.1)
-                    }
-                    SpeedPresetButton("1x", 1.0, state.currentSpeedRate, RdColors.TextPrimary, Modifier.weight(1f)) {
-                        onApplyRate(1.0)
-                    }
-                    SpeedPresetButton("3x", 3.0, state.currentSpeedRate, RdColors.AccentEmerald, Modifier.weight(1f)) {
-                        onApplyRate(3.0)
-                    }
-                    SpeedPresetButton("5x", 5.0, state.currentSpeedRate, RdColors.AccentEmerald, Modifier.weight(1f)) {
-                        onApplyRate(5.0)
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(44.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    SpeedPresetButton("10x", 10.0, state.currentSpeedRate, RdColors.AccentCyan, Modifier.weight(1f)) {
-                        onApplyRate(10.0)
-                    }
-                    SpeedPresetButton("50x", 50.0, state.currentSpeedRate, RdColors.AccentAmber, Modifier.weight(1f)) {
-                        onApplyRate(50.0)
-                    }
-                    SpeedPresetButton("⚡ 500x", 500.0, state.currentSpeedRate, RdColors.AccentRed, Modifier.weight(1.25f)) {
-                        onApplyRate(500.0)
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(34.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OverlayActionButton(
-                        text = "−",
-                        onClick = { onStepPreset(-1) },
-                        modifier = Modifier.width(34.dp),
-                        height = 30.dp,
-                        containerColor = RdColors.BgInput,
-                        contentColor = RdColors.AccentCyan,
-                        fontSize = 15.sp
-                    )
-                    Slider(
-                        value = speedRateToSliderPos(displayRate),
-                        onValueChange = { pos -> onSpeedPreviewChange(sliderPosToSpeedRate(pos)) },
-                        onValueChangeFinished = {
-                            val target = state.speedPreviewRate ?: state.currentSpeedRate
-                            onSpeedPreviewChange(null)
-                            onApplyRate(target)
-                        },
-                        valueRange = 0f..1f,
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 4.dp),
-                        colors = SliderDefaults.colors(
-                            thumbColor = RdColors.CyanBright,
-                            activeTrackColor = RdColors.AccentCyan,
-                            inactiveTrackColor = RdColors.BorderInput
+                            .fillMaxWidth()
+                            .height(btnHeight),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        OverlayActionButton(
+                            text = "⚡ Tiêm nóng Speed Engine",
+                            onClick = onEnableWrap,
+                            enabled = !state.isSpeedInjectBusy,
+                            modifier = Modifier.weight(1.5f),
+                            height = btnHeight,
+                            containerColor = RdColors.AccentCyan,
+                            contentColor = RdColors.BgDark,
+                            borderColor = RdColors.AccentCyan,
+                            fontSize = 11.sp
                         )
-                    )
-                    OverlayActionButton(
-                        text = "+",
-                        onClick = { onStepPreset(+1) },
-                        modifier = Modifier.width(34.dp),
-                        height = 30.dp,
-                        containerColor = RdColors.BgInput,
-                        contentColor = RdColors.AccentCyan,
-                        fontSize = 15.sp
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(36.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    OverlayTextField(
-                        fieldId = KbFieldId.SPEED_CUSTOM,
-                        value = state.speedCustomInput,
-                        onValueChange = onSpeedCustomChange,
-                        placeholder = "Tốc độ tùy chỉnh (0.1 - 500)",
-                        useBuiltInKeyboard = state.useBuiltInKeyboard,
-                        isActiveBuiltInField = state.kbVisible && state.activeKbField == KbFieldId.SPEED_CUSTOM,
-                        kbCursor = state.kbCursor,
-                        onOpenBuiltInKeyboard = onOpenBuiltInKeyboard,
-                        onRequestSystemFocus = onRequestSystemFocus,
-                        onSystemImeDone = onRestoreNoFocus,
-                        modifier = Modifier.weight(1f),
-                        height = 36.dp,
-                        fontSize = 12.sp,
-                        fontFamily = JetBrainsMonoFontFamily,
-                        keyboardType = KeyboardType.Decimal
-                    )
-                    OverlayActionButton(
-                        text = "Áp dụng",
-                        onClick = onApplyCustomSpeed,
-                        height = 36.dp,
-                        containerColor = RdColors.TealActive,
-                        contentColor = RdColors.AccentCyan,
-                        borderColor = RdColors.TealBorder,
-                        fontSize = 11.5.sp
-                    )
+                        OverlayActionButton(
+                            text = "↻",
+                            onClick = onRefreshStatus,
+                            modifier = Modifier.width(36.dp),
+                            height = btnHeight,
+                            containerColor = RdColors.BgInput,
+                            contentColor = RdColors.AccentCyan,
+                            fontSize = 14.sp
+                        )
+                        OverlayActionButton(
+                            text = "Tắt Hook",
+                            onClick = onDisableWrap,
+                            enabled = !state.isSpeedInjectBusy,
+                            height = btnHeight,
+                            containerColor = RdColors.BgInput,
+                            contentColor = RdColors.AccentRed,
+                            fontSize = 10.5.sp
+                        )
+                    }
                 }
             }
-        }
 
-        // Card 2: Hold-to-Turbo Quick Speed Button
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(10.dp),
-            color = RdColors.BgCard,
-            border = BorderStroke(1.dp, RdColors.Border)
-        ) {
-            val burstStr = formatSpeedRateLabel(state.speedBurstRate)
-            Column(modifier = Modifier.padding(10.dp)) {
-                Text(
-                    text = "⚡ GIỮ ĐỂ BẬT NHANH SPEED (BUÔNG TAY TỰ VỀ 1X)",
-                    fontFamily = JetBrainsMonoFontFamily,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = RdColors.AccentAmber
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(32.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
+            // Presets + Slider + Custom input Card
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp),
+                color = RdColors.BgCard,
+                border = BorderStroke(1.dp, RdColors.Border)
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = cardPadV)) {
                     Text(
-                        text = "Tốc độ khi giữ:",
+                        text = "MỨC TỐC ĐỘ NHANH (0.1x → 500x)",
                         fontFamily = JetBrainsMonoFontFamily,
-                        fontSize = 10.5.sp,
+                        fontSize = if (compact) 9.5.sp else 10.sp,
+                        fontWeight = FontWeight.Bold,
                         color = RdColors.TextSecondary
                     )
-                    BurstRateChip("50x", 50.0, state.speedBurstRate, RdColors.AccentAmber, Modifier.weight(1f)) {
-                        onSelectBurstRate(50.0)
-                    }
-                    BurstRateChip("100x", 100.0, state.speedBurstRate, RdColors.AccentCyan, Modifier.weight(1f)) {
-                        onSelectBurstRate(100.0)
-                    }
-                    BurstRateChip("500x", 500.0, state.speedBurstRate, RdColors.AccentRed, Modifier.weight(1f)) {
-                        onSelectBurstRate(500.0)
-                    }
-                }
-                Spacer(modifier = Modifier.height(5.dp))
-                Text(
-                    text = "Nhấn giữ nút ⚡ cạnh nút nổi để chạy $burstStr, buông tay lập tức về 1x",
-                    fontFamily = JetBrainsMonoFontFamily,
-                    fontSize = 10.sp,
-                    color = RdColors.TextSecondary
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                OverlayCheckRow(
-                    checked = state.speedHoldTurbo,
-                    onCheckedChange = onToggleHoldTurbo,
-                    label = "Hiện nút ⚡ cạnh nút nổi (giữ $burstStr, buông về 1x)",
-                    checkColor = RdColors.AccentRed,
-                    fontSize = 10.5.sp
-                )
-            }
-        }
+                    Spacer(modifier = Modifier.height(if (compact) 4.dp else 6.dp))
 
-        // Card 3: Options & Zero-Restart TimeScale RAM Binding
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(10.dp),
-            color = RdColors.BgCard,
-            border = BorderStroke(1.dp, RdColors.Border)
-        ) {
-            Column(modifier = Modifier.padding(10.dp)) {
-                OverlayCheckRow(
-                    checked = state.speedHookSleep,
-                    onCheckedChange = onToggleHookSleep,
-                    label = "Đồng bộ Sleep/Delay (tăng tốc cả vòng lặp chờ)",
-                    checkColor = RdColors.AccentCyan
-                )
-                OverlayCheckRow(
-                    checked = state.speedMiniHud,
-                    onCheckedChange = onToggleMiniHud,
-                    label = "Hiện thanh Mini Speed HUD cạnh nút nổi (chỉnh nhanh trong game)",
-                    checkColor = RdColors.AccentEmerald
-                )
-                HorizontalDivider(
-                    color = RdColors.Border,
-                    modifier = Modifier.padding(vertical = 6.dp)
-                )
-                Text(
-                    text = "GẮN Ô NHỚ TIMESCALE (KHÔNG CẦN RESTART GAME)",
-                    fontFamily = JetBrainsMonoFontFamily,
-                    fontSize = 9.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = RdColors.TextSecondary
-                )
-                Spacer(modifier = Modifier.height(5.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(34.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    OverlayTextField(
-                        fieldId = KbFieldId.SPEED_BIND_ADDR,
-                        value = state.speedBindAddrInput,
-                        onValueChange = onSpeedBindAddrChange,
-                        placeholder = "Địa chỉ hex (vd 0x7a123400)",
-                        useBuiltInKeyboard = state.useBuiltInKeyboard,
-                        isActiveBuiltInField = state.kbVisible && state.activeKbField == KbFieldId.SPEED_BIND_ADDR,
-                        kbCursor = state.kbCursor,
-                        onOpenBuiltInKeyboard = onOpenBuiltInKeyboard,
-                        onRequestSystemFocus = onRequestSystemFocus,
-                        onSystemImeDone = onRestoreNoFocus,
-                        modifier = Modifier.weight(1f),
-                        height = 34.dp,
-                        fontSize = 11.sp,
-                        textColor = RdColors.TextMono,
-                        fontFamily = JetBrainsMonoFontFamily
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(presetRow1H),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        SpeedPresetButton("0.1x", 0.1, state.currentSpeedRate, RdColors.AccentBlue, Modifier.weight(1f)) {
+                            onApplyRate(0.1)
+                        }
+                        SpeedPresetButton("1x", 1.0, state.currentSpeedRate, RdColors.TextPrimary, Modifier.weight(1f)) {
+                            onApplyRate(1.0)
+                        }
+                        SpeedPresetButton("3x", 3.0, state.currentSpeedRate, RdColors.AccentEmerald, Modifier.weight(1f)) {
+                            onApplyRate(3.0)
+                        }
+                        SpeedPresetButton("5x", 5.0, state.currentSpeedRate, RdColors.AccentEmerald, Modifier.weight(1f)) {
+                            onApplyRate(5.0)
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(if (compact) 4.dp else 6.dp))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(presetRow2H),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        SpeedPresetButton("10x", 10.0, state.currentSpeedRate, RdColors.AccentCyan, Modifier.weight(1f)) {
+                            onApplyRate(10.0)
+                        }
+                        SpeedPresetButton("50x", 50.0, state.currentSpeedRate, RdColors.AccentAmber, Modifier.weight(1f)) {
+                            onApplyRate(50.0)
+                        }
+                        SpeedPresetButton("⚡ 500x", 500.0, state.currentSpeedRate, RdColors.AccentRed, Modifier.weight(1.25f)) {
+                            onApplyRate(500.0)
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(if (compact) 4.dp else 8.dp))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(sliderRowH),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OverlayActionButton(
+                            text = "−",
+                            onClick = { onStepPreset(-1) },
+                            modifier = Modifier.width(34.dp),
+                            height = if (compact) 26.dp else 30.dp,
+                            containerColor = RdColors.BgInput,
+                            contentColor = RdColors.AccentCyan,
+                            fontSize = 15.sp
+                        )
+                        Slider(
+                            value = speedRateToSliderPos(displayRate),
+                            onValueChange = { pos -> onSpeedPreviewChange(sliderPosToSpeedRate(pos)) },
+                            onValueChangeFinished = {
+                                val target = state.speedPreviewRate ?: state.currentSpeedRate
+                                onSpeedPreviewChange(null)
+                                onApplyRate(target)
+                            },
+                            valueRange = 0f..1f,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 4.dp),
+                            colors = SliderDefaults.colors(
+                                thumbColor = RdColors.CyanBright,
+                                activeTrackColor = RdColors.AccentCyan,
+                                inactiveTrackColor = RdColors.BorderInput
+                            )
+                        )
+                        OverlayActionButton(
+                            text = "+",
+                            onClick = { onStepPreset(+1) },
+                            modifier = Modifier.width(34.dp),
+                            height = if (compact) 26.dp else 30.dp,
+                            containerColor = RdColors.BgInput,
+                            contentColor = RdColors.AccentCyan,
+                            fontSize = 15.sp
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(if (compact) 4.dp else 6.dp))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(inputRowH),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        OverlayTextField(
+                            fieldId = KbFieldId.SPEED_CUSTOM,
+                            value = state.speedCustomInput,
+                            onValueChange = onSpeedCustomChange,
+                            placeholder = "Tốc độ tùy chỉnh (0.1 - 500)",
+                            useBuiltInKeyboard = state.useBuiltInKeyboard,
+                            isActiveBuiltInField = state.kbVisible && state.activeKbField == KbFieldId.SPEED_CUSTOM,
+                            kbCursor = state.kbCursor,
+                            onOpenBuiltInKeyboard = onOpenBuiltInKeyboard,
+                            onRequestSystemFocus = onRequestSystemFocus,
+                            onSystemImeDone = onRestoreNoFocus,
+                            modifier = Modifier.weight(1f),
+                            height = inputRowH,
+                            fontSize = 12.sp,
+                            fontFamily = JetBrainsMonoFontFamily,
+                            keyboardType = KeyboardType.Decimal
+                        )
+                        OverlayActionButton(
+                            text = "Áp dụng",
+                            onClick = onApplyCustomSpeed,
+                            height = inputRowH,
+                            containerColor = RdColors.TealActive,
+                            contentColor = RdColors.AccentCyan,
+                            borderColor = RdColors.TealBorder,
+                            fontSize = 11.5.sp
+                        )
+                    }
+                }
+            }
+
+            // Card 2: Hold-to-Turbo Quick Speed Button
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp),
+                color = RdColors.BgCard,
+                border = BorderStroke(1.dp, RdColors.Border)
+            ) {
+                val burstStr = formatSpeedRateLabel(state.speedBurstRate)
+                val chipH = if (compact) 28.dp else 32.dp
+                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = cardPadV)) {
+                    Text(
+                        text = "⚡ GIỮ ĐỂ BẬT NHANH SPEED (BUÔNG TAY TỰ VỀ 1X)",
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontSize = if (compact) 9.5.sp else 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = RdColors.AccentAmber,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    OverlayActionButton(
-                        text = "Gắn f32",
-                        onClick = onBindAddr,
-                        height = 34.dp,
-                        containerColor = RdColors.TealActive,
-                        contentColor = RdColors.AccentCyan,
-                        borderColor = RdColors.TealBorder,
-                        fontSize = 10.5.sp
+                    Spacer(modifier = Modifier.height(if (compact) 4.dp else 6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(chipH),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text(
+                            text = "Tốc độ khi giữ:",
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontSize = 10.5.sp,
+                            color = RdColors.TextSecondary
+                        )
+                        BurstRateChip("50x", 50.0, state.speedBurstRate, RdColors.AccentAmber, Modifier.weight(1f), chipH) {
+                            onSelectBurstRate(50.0)
+                        }
+                        BurstRateChip("100x", 100.0, state.speedBurstRate, RdColors.AccentCyan, Modifier.weight(1f), chipH) {
+                            onSelectBurstRate(100.0)
+                        }
+                        BurstRateChip("500x", 500.0, state.speedBurstRate, RdColors.AccentRed, Modifier.weight(1f), chipH) {
+                            onSelectBurstRate(500.0)
+                        }
+                    }
+                    if (!compact) {
+                        Spacer(modifier = Modifier.height(5.dp))
+                        Text(
+                            text = "Nhấn giữ nút ⚡ cạnh nút nổi để chạy $burstStr, buông tay lập tức về 1x",
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontSize = 10.sp,
+                            color = RdColors.TextSecondary
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(if (compact) 2.dp else 4.dp))
+                    OverlayCheckRow(
+                        checked = state.speedHoldTurbo,
+                        onCheckedChange = onToggleHoldTurbo,
+                        label = "Hiện nút ⚡ cạnh nút nổi (giữ $burstStr, buông về 1x)",
+                        checkColor = RdColors.AccentRed,
+                        fontSize = if (compact) 10.sp else 10.5.sp,
+                        verticalPadding = checkPadV
                     )
+                }
+            }
+
+            // Card 3: Options & Zero-Restart TimeScale RAM Binding
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp),
+                color = RdColors.BgCard,
+                border = BorderStroke(1.dp, RdColors.Border)
+            ) {
+                val bindRowH = if (compact) 30.dp else 34.dp
+                val pickBtnH = if (compact) 28.dp else 32.dp
+                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = cardPadV)) {
+                    OverlayCheckRow(
+                        checked = state.speedHookSleep,
+                        onCheckedChange = onToggleHookSleep,
+                        label = "Đồng bộ Sleep/Delay (tăng tốc cả vòng lặp chờ)",
+                        checkColor = RdColors.AccentCyan,
+                        fontSize = if (compact) 10.5.sp else 11.sp,
+                        verticalPadding = checkPadV
+                    )
+                    OverlayCheckRow(
+                        checked = state.speedMiniHud,
+                        onCheckedChange = onToggleMiniHud,
+                        label = "Hiện thanh Mini Speed HUD cạnh nút nổi (chỉnh nhanh trong game)",
+                        checkColor = RdColors.AccentEmerald,
+                        fontSize = if (compact) 10.5.sp else 11.sp,
+                        verticalPadding = checkPadV
+                    )
+                    HorizontalDivider(
+                        color = RdColors.Border,
+                        modifier = Modifier.padding(vertical = if (compact) 4.dp else 6.dp)
+                    )
+                    Text(
+                        text = "GẮN Ô NHỚ TIMESCALE (KHÔNG CẦN RESTART GAME)",
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = RdColors.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(if (compact) 4.dp else 5.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(bindRowH),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        OverlayTextField(
+                            fieldId = KbFieldId.SPEED_BIND_ADDR,
+                            value = state.speedBindAddrInput,
+                            onValueChange = onSpeedBindAddrChange,
+                            placeholder = "Địa chỉ hex (vd 0x7a123400)",
+                            useBuiltInKeyboard = state.useBuiltInKeyboard,
+                            isActiveBuiltInField = state.kbVisible && state.activeKbField == KbFieldId.SPEED_BIND_ADDR,
+                            kbCursor = state.kbCursor,
+                            onOpenBuiltInKeyboard = onOpenBuiltInKeyboard,
+                            onRequestSystemFocus = onRequestSystemFocus,
+                            onSystemImeDone = onRestoreNoFocus,
+                            modifier = Modifier.weight(1f),
+                            height = bindRowH,
+                            fontSize = 11.sp,
+                            textColor = RdColors.TextMono,
+                            fontFamily = JetBrainsMonoFontFamily
+                        )
+                        OverlayActionButton(
+                            text = "Gắn f32",
+                            onClick = onBindAddr,
+                            height = bindRowH,
+                            containerColor = RdColors.TealActive,
+                            contentColor = RdColors.AccentCyan,
+                            borderColor = RdColors.TealBorder,
+                            fontSize = 10.5.sp
+                        )
+                        OverlayActionButton(
+                            text = "Gỡ",
+                            onClick = onUnbindAddr,
+                            height = bindRowH,
+                            containerColor = RdColors.BgInput,
+                            contentColor = RdColors.TextSecondary,
+                            fontSize = 10.5.sp
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(if (compact) 4.dp else 5.dp))
                     OverlayActionButton(
-                        text = "Gỡ",
-                        onClick = onUnbindAddr,
-                        height = 34.dp,
+                        text = "Lấy địa chỉ đầu tiên từ tab Editor làm TimeScale",
+                        onClick = onBindFromEditor,
+                        modifier = Modifier.fillMaxWidth(),
+                        height = pickBtnH,
                         containerColor = RdColors.BgInput,
-                        contentColor = RdColors.TextSecondary,
+                        contentColor = RdColors.AccentEmerald,
                         fontSize = 10.5.sp
                     )
                 }
-                Spacer(modifier = Modifier.height(5.dp))
-                OverlayActionButton(
-                    text = "Lấy địa chỉ đầu tiên từ tab Editor làm TimeScale",
-                    onClick = onBindFromEditor,
-                    modifier = Modifier.fillMaxWidth(),
-                    height = 32.dp,
-                    containerColor = RdColors.BgInput,
-                    contentColor = RdColors.AccentEmerald,
-                    fontSize = 10.5.sp
-                )
             }
         }
     }
@@ -1635,6 +1685,7 @@ private fun BurstRateChip(
     currentBurst: Double,
     idleColor: Color,
     modifier: Modifier = Modifier,
+    height: androidx.compose.ui.unit.Dp = 32.dp,
     onClick: () -> Unit
 ) {
     val active = abs(currentBurst - rateVal) < 1.0
@@ -1657,7 +1708,7 @@ private fun BurstRateChip(
         text = label,
         onClick = onClick,
         modifier = modifier,
-        height = 32.dp,
+        height = height,
         containerColor = container,
         contentColor = content,
         borderColor = border,
@@ -2064,14 +2115,15 @@ private fun OverlayCheckRow(
     label: String,
     labelColor: Color = RdColors.TextPrimary,
     checkColor: Color = RdColors.AccentCyan,
-    fontSize: androidx.compose.ui.unit.TextUnit = 11.sp
+    fontSize: androidx.compose.ui.unit.TextUnit = 11.sp,
+    verticalPadding: androidx.compose.ui.unit.Dp = 4.dp
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(6.dp))
             .clickable { onCheckedChange(!checked) }
-            .padding(vertical = 4.dp),
+            .padding(vertical = verticalPadding),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Checkbox(

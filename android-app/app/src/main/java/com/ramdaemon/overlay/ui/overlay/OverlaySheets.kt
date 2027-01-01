@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -151,7 +152,7 @@ fun ActionSheetOverlay(
     onSelectTypePreset: (Set<String>) -> Unit,
     onConfirmDataTypes: () -> Unit
 ) {
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(RdColors.BgScrim)
@@ -163,6 +164,8 @@ fun ActionSheetOverlay(
             .padding(14.dp),
         contentAlignment = Alignment.Center
     ) {
+        val isLandscape = maxWidth > maxHeight
+        val landscapeListMaxH = (maxHeight - 170.dp).coerceAtLeast(130.dp)
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -383,8 +386,15 @@ fun ActionSheetOverlay(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(max = 230.dp)
-                                .verticalScroll(rememberScrollState()),
+                                .then(
+                                    if (isLandscape) {
+                                        Modifier
+                                            .heightIn(max = landscapeListMaxH)
+                                            .verticalScroll(rememberScrollState())
+                                    } else {
+                                        Modifier
+                                    }
+                                ),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             ALL_DATA_TYPES.chunked(2).forEach { pair ->
