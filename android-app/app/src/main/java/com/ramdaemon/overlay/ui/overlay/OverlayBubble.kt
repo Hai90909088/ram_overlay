@@ -64,13 +64,12 @@ fun OverlayBubbleContent(
     Row(
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Central Floating Orb
+        // Central Floating Menu Icon
+        val bubbleShape = RoundedCornerShape((bubbleDp * 0.23f).dp)
         Box(
             modifier = Modifier
                 .size(bubbleDp.dp)
-                .clip(CircleShape)
-                .background(RdColors.BubbleBg)
-                .border(2.dp, RdColors.AccentCyan, CircleShape)
+                .clip(bubbleShape)
                 .pointerInteropFilter { event ->
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
@@ -93,7 +92,7 @@ fun OverlayBubbleContent(
                 painter = painterResource(id = R.drawable.ic_rd_logo),
                 contentDescription = stringResource(id = R.string.app_name),
                 modifier = Modifier
-                    .size((bubbleDp * 0.68f).dp)
+                    .size(bubbleDp.dp)
                     .align(Alignment.Center)
             )
 

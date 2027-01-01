@@ -1,20 +1,436 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="48dp"
-    android:height="48dp"
-    android:viewportWidth="48"
-    android:viewportHeight="48">
-    <path
-        android:fillColor="#0B101B"
-        android:pathData="M24,2A22,22 0 1,1 2,24A22,22 0 0,1 24,2Z" />
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+
+    <!-- 1. Outer Rounded-Square Dark Cyber Badge -->
+    <path android:pathData="M46,3 L154,3 C177.7,3 197,22.3 197,46 L197,154 C197,177.7 177.7,197 154,197 L46,197 C22.3,197 3,177.7 3,154 L3,46 C3,22.3 22.3,3 46,3 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="100"
+                android:centerY="100"
+                android:gradientRadius="124"
+                android:type="radial">
+                <item android:color="#192534" android:offset="0.0" />
+                <item android:color="#0E1520" android:offset="0.58" />
+                <item android:color="#070B12" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle Hexagonal Cyber Grid Background -->
     <path
         android:fillColor="#00000000"
+        android:pathData="M20,38 L30,32 L40,38 L40,50 L30,56 L20,50 Z M40,38 L50,32 L60,38 L60,50 L50,56 L40,50 Z M140,38 L150,32 L160,38 L160,50 L150,56 L140,50 Z M160,38 L170,32 L180,38 L180,50 L170,56 L160,50 Z M20,76 L30,70 L40,76 L40,88 L30,94 L20,88 Z M160,76 L170,70 L180,76 L180,88 L170,94 L160,88 Z M20,114 L30,108 L40,114 L40,126 L30,132 L20,126 Z M160,114 L170,108 L180,114 L180,126 L170,132 L160,126 Z M30,152 L40,146 L50,152 L50,164 L40,170 L30,164 Z M150,152 L160,146 L170,152 L170,164 L160,170 L150,164 Z"
+        android:strokeAlpha="0.45"
+        android:strokeColor="#223B52"
+        android:strokeWidth="1.0" />
+
+    <!-- Metallic Bevel Rim of Badge -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M46,3 L154,3 C177.7,3 197,22.3 197,46 L197,154 C197,177.7 177.7,197 154,197 L46,197 C22.3,197 3,177.7 3,154 L3,46 C3,22.3 22.3,3 46,3 Z"
+        android:strokeWidth="3.8">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="186"
+                android:endY="186"
+                android:startX="14"
+                android:startY="14"
+                android:type="linear">
+                <item android:color="#7489A0" android:offset="0.0" />
+                <item android:color="#2E3B4B" android:offset="0.5" />
+                <item android:color="#64788F" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Cyan Edge Light Flares (Top, Bottom, Left, Right) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M56,3 L144,3"
+        android:strokeAlpha="0.92"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.6">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="144"
+                android:endY="3"
+                android:startX="56"
+                android:startY="3"
+                android:type="linear">
+                <item android:color="#0000E5FF" android:offset="0.0" />
+                <item android:color="#FF00E5FF" android:offset="0.5" />
+                <item android:color="#0000E5FF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M56,197 L144,197"
+        android:strokeAlpha="0.92"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.6">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="144"
+                android:endY="197"
+                android:startX="56"
+                android:startY="197"
+                android:type="linear">
+                <item android:color="#0000E5FF" android:offset="0.0" />
+                <item android:color="#FF00E5FF" android:offset="0.5" />
+                <item android:color="#0000E5FF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M3,56 L3,144"
+        android:strokeAlpha="0.78"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.4">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="3"
+                android:endY="144"
+                android:startX="3"
+                android:startY="56"
+                android:type="linear">
+                <item android:color="#0000E5FF" android:offset="0.0" />
+                <item android:color="#FF00E5FF" android:offset="0.5" />
+                <item android:color="#0000E5FF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M197,56 L197,144"
+        android:strokeAlpha="0.78"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.4">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="197"
+                android:endY="144"
+                android:startX="197"
+                android:startY="56"
+                android:type="linear">
+                <item android:color="#0000E5FF" android:offset="0.0" />
+                <item android:color="#FF00E5FF" android:offset="0.5" />
+                <item android:color="#0000E5FF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 2. Metallic Shield Outer Drop Shadow -->
+    <path
+        android:fillAlpha="0.55"
+        android:fillColor="#02050A"
+        android:pathData="M100,31 L40,54 L41,98 C42,134 65,159 100,176 C135,159 158,134 159,98 L160,54 Z" />
+
+    <!-- Metallic Shield Left Bevel Facet -->
+    <path android:pathData="M100,28 L41,51 L42,96 C43,132 66,156 100,173 L100,162 C72,148 53,127 52,96 L51,57 L100,39 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="100"
+                android:endY="171"
+                android:startX="43"
+                android:startY="30"
+                android:type="linear">
+                <item android:color="#F1F5F9" android:offset="0.0" />
+                <item android:color="#94A3B8" android:offset="0.48" />
+                <item android:color="#475569" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Metallic Shield Right Bevel Facet -->
+    <path android:pathData="M100,28 L159,51 L158,96 C157,132 134,156 100,173 L100,162 C128,148 147,127 148,96 L149,57 L100,39 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="100"
+                android:endY="171"
+                android:startX="157"
+                android:startY="30"
+                android:type="linear">
+                <item android:color="#CBD5E1" android:offset="0.0" />
+                <item android:color="#64748B" android:offset="0.48" />
+                <item android:color="#334155" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Top Metallic Specular Highlight Edge -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M42,51 L100,28 L158,51"
+        android:strokeAlpha="0.88"
+        android:strokeColor="#F8FAFC"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.5" />
+
+    <!-- Glowing Cyan Side Slits on Outer Shield Bevels -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M43,84 L43.5,115 M157,84 L156.5,115"
+        android:strokeColor="#00E5FF"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.5" />
+
+    <!-- Dark Shield Interior -->
+    <path android:pathData="M100,39 L51,57 L52,96 C53,127 72,148 100,162 C128,148 147,127 148,96 L149,57 Z">
+        <aapt:attr name="android:fillColor">
+            <radialGradient
+                android:centerX="100"
+                android:centerY="98"
+                android:gradientRadius="70">
+                <item android:color="#0C263E" android:offset="0.0" />
+                <item android:color="#071423" android:offset="0.65" />
+                <item android:color="#040912" android:offset="1.0" />
+            </radialGradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Glowing Cyan Inner Shield Outline (Halo + Core) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M100,42 L54,59 L55,96 C56,125 74,145 100,159 C126,145 144,125 145,96 L146,59 Z"
+        android:strokeAlpha="0.34"
+        android:strokeColor="#00E5FF"
+        android:strokeLineJoin="round"
+        android:strokeWidth="4.4" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M100,42 L54,59 L55,96 C56,125 74,145 100,159 C126,145 144,125 145,96 L146,59 Z"
+        android:strokeColor="#00E5FF"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.6" />
+
+    <!-- 3. Internal Cyber Circuitry Traces -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M71,71 L62,71 L58,66 M70,81 L59,81 M69,92 L60,92 L56,96 M69,102 L61,102 L57,106 M71,111 L63,111 L60,117 M129,71 L138,71 L142,66 M130,92 L140,92 L144,96 M130,102 L139,102 L143,106 M129,111 L137,111 L140,117 M93,138 L93,146 L88,151 M97,138 L97,153 M103,138 L103,153 M107,138 L107,146 L112,151"
+        android:strokeAlpha="0.78"
         android:strokeColor="#00D4FF"
-        android:strokeWidth="2.5"
-        android:pathData="M24,4A20,20 0 1,1 4,24A20,20 0 0,1 24,4Z" />
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.05" />
+
+    <!-- Circuit Terminal Dots -->
     <path
-        android:fillColor="#00D4FF"
-        android:pathData="M15,15h10c3.3,0 5.5,1.8 5.5,4.8c0,2.2 -1.3,3.7 -3.4,4.3l4,7.9h-4.1l-3.4,-7.1h-4.7V32H15V15zM18.9,18.2v4.6h5.5c1.5,0 2.3,-0.8 2.3,-2.3s-0.8,-2.3 -2.3,-2.3H18.9z" />
+        android:fillColor="#38BDF8"
+        android:pathData="M58,66 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0 M59,81 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0 M57,106 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0 M60,117 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0 M142,66 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0 M143,106 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0 M140,117 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0 M88,151 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0 M112,151 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0" />
+
+    <!-- Upper-Right HUD Reticle -->
     <path
-        android:fillColor="#10B981"
-        android:pathData="M31.5,15h3.5v17h-3.5z" />
+        android:fillColor="#00000000"
+        android:pathData="M134,69 A7.5,7.5 0 1,1 126.5,76.5 M134,71.8 A4.7,4.7 0 1,0 138.7,76.5 M134,67 L134,70 M134,83 L134,86 M124.5,76.5 L127.5,76.5 M140.5,76.5 L143.5,76.5"
+        android:strokeAlpha="0.9"
+        android:strokeColor="#00E5FF"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.25" />
+    <path
+        android:fillColor="#00E5FF"
+        android:pathData="M134,76.5 m-1.9,0 a1.9,1.9 0 1,0 3.8,0 a1.9,1.9 0 1,0 -3.8,0" />
+
+    <!-- HUD Callout Lines (Top-Right & Bottom-Left) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M119,57 L136,39 L154,39 M73,137 L56,155 L38,155"
+        android:strokeAlpha="0.9"
+        android:strokeColor="#00E5FF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.25" />
+    <path
+        android:fillColor="#00E5FF"
+        android:pathData="M119,57 m-2.2,0 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0 M73,137 m-2.2,0 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0" />
+
+    <!-- HUD Telemetry Data Bars -->
+    <path
+        android:fillColor="#00E5FF"
+        android:pathData="M158,36 h12 v2.2 h-12 z M21,152 h12 v2.2 h-12 z" />
+    <path
+        android:fillAlpha="0.72"
+        android:fillColor="#64748B"
+        android:pathData="M158,40.5 h16 v2 h-16 z M158,44.2 h10 v2 h-10 z M21,156.2 h16 v2 h-16 z M25,160 h12 v2 h-12 z" />
+
+    <!-- 4. Cyber Knight / Spartan Helmet -->
+    <!-- Deep Dark Visor Interior -->
+    <path
+        android:fillColor="#040A14"
+        android:pathData="M74,85 L126,85 L126,129 L100,139 L74,129 Z" />
+
+    <!-- Left & Right Ear Pods -->
+    <path
+        android:fillColor="#475569"
+        android:pathData="M65.5,83 C63.5,85 63.5,94 65.5,96 L71,96 L71,83 Z M134.5,83 C136.5,85 136.5,94 134.5,96 L129,96 L129,83 Z" />
+    <path
+        android:fillColor="#00E5FF"
+        android:pathData="M66.8,86.5 h1.6 v6.5 h-1.6 z M131.6,86.5 h1.6 v6.5 h-1.6 z" />
+
+    <!-- Helmet Dome -->
+    <path android:pathData="M70,85 C70,60 83.5,52 100,52 C116.5,52 130,60 130,85 L122.5,88.5 L77.5,88.5 Z">
+        <aapt:attr name="android:fillColor">
+            <radialGradient
+                android:centerX="93"
+                android:centerY="63"
+                android:gradientRadius="38">
+                <item android:color="#F1F5F9" android:offset="0.0" />
+                <item android:color="#94A3B8" android:offset="0.45" />
+                <item android:color="#334155" android:offset="1.0" />
+            </radialGradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Dome Panel Seam Lines -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M85.5,56 C81.5,64 79.5,73 78.5,82 M114.5,56 C118.5,64 120.5,73 121.5,82"
+        android:strokeAlpha="0.65"
+        android:strokeColor="#1E293B"
+        android:strokeWidth="1.25" />
+
+    <!-- Brow Wing Plates -->
+    <path android:pathData="M70,84 L89.5,76 L92.5,85.5 L73,91.5 Z">
+        <aapt:attr name="android:fillColor">
+            <linearGradient
+                android:endX="92.5"
+                android:endY="89.5"
+                android:startX="70"
+                android:startY="79"
+                android:type="linear">
+                <item android:color="#CBD5E1" android:offset="0.0" />
+                <item android:color="#475569" android:offset="1.0" />
+            </linearGradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M130,84 L110.5,76 L107.5,85.5 L127,91.5 Z">
+        <aapt:attr name="android:fillColor">
+            <linearGradient
+                android:endX="130"
+                android:endY="89.5"
+                android:startX="107.5"
+                android:startY="79"
+                android:type="linear">
+                <item android:color="#94A3B8" android:offset="0.0" />
+                <item android:color="#334155" android:offset="1.0" />
+            </linearGradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Tiny Cyan Brow Vents -->
+    <path
+        android:fillColor="#00E5FF"
+        android:pathData="M80.5,83.5 L87.5,81 L87.5,83 L80.5,85.5 Z M119.5,83.5 L112.5,81 L112.5,83 L119.5,85.5 Z" />
+
+    <!-- Central Forehead Crest / Nose Spear -->
+    <path android:pathData="M100,45.5 L90.5,62 L87.5,81 L100,97 Z">
+        <aapt:attr name="android:fillColor">
+            <linearGradient
+                android:endX="100"
+                android:endY="97"
+                android:startX="89"
+                android:startY="47"
+                android:type="linear">
+                <item android:color="#F8FAFC" android:offset="0.0" />
+                <item android:color="#94A3B8" android:offset="1.0" />
+            </linearGradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M100,45.5 L109.5,62 L112.5,81 L100,97 Z">
+        <aapt:attr name="android:fillColor">
+            <linearGradient
+                android:endX="100"
+                android:endY="97"
+                android:startX="111"
+                android:startY="47"
+                android:type="linear">
+                <item android:color="#CBD5E1" android:offset="0.0" />
+                <item android:color="#475569" android:offset="1.0" />
+            </linearGradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Left Cheek / Jaw Plate -->
+    <path android:pathData="M70,89.5 L85.5,95 L86.5,122 L81.5,137 L71,127.5 C69,115 69,100 70,89.5 Z">
+        <aapt:attr name="android:fillColor">
+            <linearGradient
+                android:endX="84.5"
+                android:endY="136"
+                android:startX="70"
+                android:startY="91.5"
+                android:type="linear">
+                <item android:color="#E2E8F0" android:offset="0.0" />
+                <item android:color="#64748B" android:offset="0.55" />
+                <item android:color="#1E293B" android:offset="1.0" />
+            </linearGradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Right Cheek / Jaw Plate -->
+    <path android:pathData="M130,89.5 L114.5,95 L113.5,122 L118.5,137 L129,127.5 C131,115 131,100 130,89.5 Z">
+        <aapt:attr name="android:fillColor">
+            <linearGradient
+                android:endX="115.5"
+                android:endY="136"
+                android:startX="130"
+                android:startY="91.5"
+                android:type="linear">
+                <item android:color="#94A3B8" android:offset="0.0" />
+                <item android:color="#475569" android:offset="0.55" />
+                <item android:color="#1E293B" android:offset="1.0" />
+            </linearGradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Glowing Cyan Visor Eyes (Glow + Core) -->
+    <path
+        android:fillAlpha="0.48"
+        android:fillColor="#00E5FF"
+        android:pathData="M76,89.5 L96,95 L92,99.5 L79.5,97 Z M124,89.5 L104,95 L108,99.5 L120.5,97 Z" />
+    <path
+        android:fillColor="#00E5FF"
+        android:pathData="M78,90.5 L94,95 L91,98.2 L80.5,96 Z M122,90.5 L106,95 L109,98.2 L119.5,96 Z" />
+    <path
+        android:fillColor="#E0FFFF"
+        android:pathData="M81,92.2 L91.8,95.2 L89.8,96.8 L82.5,94.8 Z M119,92.2 L108.2,95.2 L110.2,96.8 L117.5,94.8 Z" />
+
+    <!-- 5. Glowing Chin Microchip (CPU Die) -->
+    <!-- IC Pins -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M86.5,119.5 L90.5,119.5 M86.5,123 L90.5,123 M86.5,126.5 L90.5,126.5 M86.5,130 L90.5,130 M109.5,119.5 L113.5,119.5 M109.5,123 L113.5,123 M109.5,126.5 L113.5,126.5 M109.5,130 L113.5,130 M94.8,111.5 L94.8,115.5 M98.3,111.5 L98.3,115.5 M101.7,111.5 L101.7,115.5 M105.2,111.5 L105.2,115.5 M94.8,134 L94.8,138 M98.3,134 L98.3,138 M101.7,134 L101.7,138 M105.2,134 L105.2,138"
+        android:strokeColor="#00E5FF"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.25" />
+
+    <!-- Chip Package -->
+    <path
+        android:fillColor="#081C2E"
+        android:pathData="M92.5,115.5 L107.5,115.5 C108.6,115.5 109.5,116.4 109.5,117.5 L109.5,132 C109.5,133.1 108.6,134 107.5,134 L92.5,134 C91.4,134 90.5,133.1 90.5,132 L90.5,117.5 C90.5,116.4 91.4,115.5 92.5,115.5 Z"
+        android:strokeColor="#00E5FF"
+        android:strokeWidth="1.4" />
+
+    <!-- Inner Silicon Core -->
+    <path
+        android:pathData="M95.2,119 L104.8,119 C105.4,119 105.8,119.4 105.8,120 L105.8,129.5 C105.8,130.1 105.4,130.5 104.8,130.5 L95.2,130.5 C94.6,130.5 94.2,130.1 94.2,129.5 L94.2,120 C94.2,119.4 94.6,119 95.2,119 Z"
+        android:strokeColor="#7DD3FC"
+        android:strokeWidth="0.75">
+        <aapt:attr name="android:fillColor">
+            <linearGradient
+                android:endX="105.5"
+                android:endY="130"
+                android:startX="94.5"
+                android:startY="119.5"
+                android:type="linear">
+                <item android:color="#7DD3FC" android:offset="0.0" />
+                <item android:color="#0284C7" android:offset="0.55" />
+                <item android:color="#0F172A" android:offset="1.0" />
+            </linearGradient>
+        </aapt:attr>
+    </path>
 </vector>
