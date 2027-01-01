@@ -317,13 +317,19 @@ fun ProcessesTab(
                     items = filteredProcesses,
                     key = { index, item -> "$index:${item.packageName}:${item.pid}" }
                 ) { _, item ->
+                    val isSelected = when {
+                        state.attachedPid > 0 && item.pid > 0 -> item.pid == state.attachedPid
+                        state.attachedPid <= 0 && state.attachedPackage.isNotBlank() ->
+                            item.packageName == state.attachedPackage || item.processName == state.attachedPackage
+                        else -> false
+                    }
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
                             .clickable { onSelectApp(item) },
                         shape = RoundedCornerShape(10.dp),
-                        color = RdColors.BgCard,
+                        color = if (isSelected) RdColors.TealPillBg else RdColors.BgCard,
                         border = BorderStroke(1.dp, RdColors.Border)
                     ) {
                         Row(

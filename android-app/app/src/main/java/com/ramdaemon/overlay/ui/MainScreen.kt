@@ -106,7 +106,7 @@ fun MainScreen(
                     drawRect(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                RdColors.AccentCyan.copy(alpha = 0.10f),
+                                Color.White.copy(alpha = 0.85f),
                                 Color.Transparent
                             ),
                             center = Offset(size.width * 0.85f, size.height * 0.08f),
@@ -116,7 +116,7 @@ fun MainScreen(
                     drawRect(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                RdColors.AccentEmerald.copy(alpha = 0.06f),
+                                RdColors.TextHint.copy(alpha = 0.04f),
                                 Color.Transparent
                             ),
                             center = Offset(size.width * 0.12f, size.height * 0.85f),
@@ -297,18 +297,17 @@ fun MainScreen(
                             modifier = Modifier.size(80.dp),
                             contentAlignment = Alignment.Center
                         ) {
+                            val previewShape = RoundedCornerShape((animatedPreviewDp.value * 0.23f).dp)
                             Box(
                                 modifier = Modifier
                                     .size(animatedPreviewDp)
-                                    .clip(CircleShape)
-                                    .background(RdColors.BubbleBg)
-                                    .border(2.dp, RdColors.AccentCyan, CircleShape),
+                                    .clip(previewShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Image(
                                     painter = painterResource(id = R.drawable.ic_rd_logo),
                                     contentDescription = stringResource(id = R.string.app_name),
-                                    modifier = Modifier.size(animatedPreviewDp * 0.68f)
+                                    modifier = Modifier.fillMaxSize()
                                 )
                             }
                         }
@@ -372,10 +371,15 @@ fun MainScreen(
                         color = RdColors.BgInput,
                         shape = RoundedCornerShape(10.dp),
                         border = BorderStroke(1.dp, RdColors.Border),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(104.dp)
                     ) {
                         Column(
-                            modifier = Modifier.padding(10.dp),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
@@ -393,6 +397,7 @@ fun MainScreen(
                                 fontSize = 11.sp,
                                 lineHeight = 16.sp,
                                 color = RdColors.TextMono,
+                                minLines = 2,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -405,7 +410,7 @@ fun MainScreen(
                         onClick = onToggleOverlay,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 50.dp)
+                            .height(50.dp)
                             .testTag("toggle_overlay_button"),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -422,7 +427,8 @@ fun MainScreen(
                         Text(
                             text = if (state.overlayRunning) "Tắt Nút Nổi" else "Bật Nút Nổi",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
+                            fontSize = 15.sp,
+                            maxLines = 1
                         )
                     }
                 }
