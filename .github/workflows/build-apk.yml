@@ -221,13 +221,44 @@ jobs:
             android-app/app/build/outputs/mapping/release/mapping.txt
           if-no-files-found: ignore
 
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v2.0.{0}', github.run_number) }}
-          name: RamDaemon Overlay ${{ github.ref_type == 'tag' && github.ref_name || format('v2.0.{0}', github.run_number) }}
-          generate_release_notes: true
-          make_latest: true
-          files: |
-            /tmp/release-out/*.apk
-            /tmp/release-out/*.zip
+      - name: Update Existing GitHub Release (Overwrite APK)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          shopt -s nullglob
+          ASSETS=(/tmp/release-out/*.apk /tmp/release-out/*.zip)
+          if [ "${#ASSETS[@]}" -eq 0 ]; then
+            echo "::error::No APK or ZIP assets found in /tmp/release-out."
+            exit 1
+          fi
+
+          # Find the current latest release; fallback to most recent release if none is marked latest
+          TARGET_TAG="$(gh release view --json tagName -q '.tagName' 2>/dev/null || true)"
+          if [ -z "$TARGET_TAG" ]; then
+            TARGET_TAG="$(gh release list --limit 1 --json tagName -q '.[0].tagName' 2>/dev/null || true)"
+          fi
+
+          SHORT_SHA="${GITHUB_SHA::7}"
+          BUILD_TIME="$(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          NOTES="$(cat <<EOF
+          Bản build mới nhất (ghi đè tự động, không tạo release mới).
+          - Commit: \`${SHORT_SHA}\`
+          - Branch/Ref: \`${GITHUB_REF_NAME}\`
+          - Build time: ${BUILD_TIME}
+          EOF
+          )"
+
+          if [ -n "$TARGET_TAG" ]; then
+            echo "Overwriting assets in existing release: $TARGET_TAG"
+            gh release upload "$TARGET_TAG" "${ASSETS[@]}" --clobber
+            gh release edit "$TARGET_TAG" --notes "$NOTES" --latest
+          else
+            TARGET_TAG="latest"
+            echo "No existing release found. Creating initial '$TARGET_TAG' release..."
+            gh release create "$TARGET_TAG" "${ASSETS[@]}" \
+              --title "RamDaemon Overlay" \
+              --notes "$NOTES" \
+              --latest \
+              --target "$GITHUB_SHA"
+          fi
