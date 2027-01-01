@@ -5,12 +5,6 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
-import android.view.LayoutInflater
-import android.view.View
-import android.view.ViewGroup
-import android.widget.BaseAdapter
-import android.widget.ImageView
-import android.widget.TextView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -156,95 +150,5 @@ object UserAppHelper {
         }
 
         result.sortedBy { it.appName.lowercase(Locale.getDefault()) }
-    }
-}
-
-class UserAppListAdapter(
-    private val context: Context
-) : BaseAdapter() {
-
-    enum class FilterMode { ALL, USER }
-
-    private var allItems: List<UserAppItem> = emptyList()
-    private var filteredItems: List<UserAppItem> = emptyList()
-    private var currentQuery: String = ""
-    private var filterMode: FilterMode = FilterMode.ALL
-
-    fun submitList(items: List<UserAppItem>) {
-        allItems = items
-        recompute()
-    }
-
-    fun applyFilter(query: String) {
-        currentQuery = query.trim().lowercase()
-        recompute()
-    }
-
-    fun setFilterMode(mode: FilterMode) {
-        filterMode = mode
-        recompute()
-    }
-
-    var onKillClick: ((UserAppItem) -> Unit)? = null
-
-    fun countAll(): Int = allItems.size
-    fun countUser(): Int = allItems.size
-
-    private fun recompute() {
-        filteredItems = allItems.filter { item ->
-            val modeOk = when (filterMode) {
-                FilterMode.ALL -> true
-                FilterMode.USER -> true
-            }
-            val queryOk = currentQuery.isEmpty() ||
-                item.appName.lowercase().contains(currentQuery) ||
-                item.packageName.lowercase().contains(currentQuery) ||
-                item.processName.lowercase().contains(currentQuery) ||
-                (item.pid > 0 && item.pid.toString().contains(currentQuery))
-            modeOk && queryOk
-        }
-        notifyDataSetChanged()
-    }
-
-    override fun getCount(): Int = filteredItems.size
-
-    override fun getItem(position: Int): UserAppItem = filteredItems[position]
-
-    override fun getItemId(position: Int): Long = position.toLong()
-
-    override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
-        val view = convertView ?: LayoutInflater.from(context)
-            .inflate(R.layout.item_user_app, parent, false)
-        val item = filteredItems[position]
-        val ivIcon = view.findViewById<ImageView>(R.id.ivAppIcon)
-        val tvName = view.findViewById<TextView>(R.id.tvAppName)
-        val tvPkg = view.findViewById<TextView>(R.id.tvAppPackage)
-        val tvBadgeTop = view.findViewById<TextView>(R.id.tvAppBadgeTop)
-        val tvBadgeBottom = view.findViewById<TextView>(R.id.tvAppBadgeBottom)
-        val tvKill = view.findViewById<TextView>(R.id.tvKillApp)
-        tvKill.visibility = if (item.pid > 0) View.VISIBLE else View.GONE
-        tvKill.setOnClickListener { onKillClick?.invoke(item) }
-
-        if (item.icon != null) {
-            ivIcon.setImageDrawable(item.icon)
-        } else {
-            ivIcon.setImageResource(R.drawable.ic_rd_logo)
-        }
-        tvName.text = item.appName
-        tvPkg.text = item.processName
-        if (item.pid > 0) {
-            tvBadgeTop.text = if (item.rssKb > 0L) {
-                String.format(Locale.getDefault(), "%.1f MB", item.rssKb / 1024.0)
-            } else if (item.isSystemApp) {
-                "SYS"
-            } else {
-                "USER"
-            }
-            tvBadgeBottom.text = "PID ${item.pid}"
-        } else {
-            tvBadgeTop.text = if (item.isSystemApp) "SYS" else "USER"
-            tvBadgeBottom.text = "Tap attach"
-        }
-        return view
     }
 }

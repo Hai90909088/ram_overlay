@@ -4,87 +4,86 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
-import android.widget.SeekBar
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import com.ramdaemon.overlay.databinding.ActivityMainBinding
+import com.ramdaemon.overlay.ui.MainScreen
+import com.ramdaemon.overlay.ui.MainScreenUiState
+import com.ramdaemon.overlay.ui.theme.RamDaemonTheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : ComponentActivity() {
 
-    private lateinit var binding: ActivityMainBinding
     private lateinit var prefs: AppPrefs
     private var diagLoadedForRoot: Boolean? = null
     private var diagJob: Job? = null
     private var lastBubbleNotifyMs: Long = 0L
 
+    private val uiState = MutableStateFlow(MainScreenUiState())
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        binding = ActivityMainBinding.inflate(layoutInflater)
-        setContentView(binding.root)
+        enableEdgeToEdge()
         prefs = AppPrefs(this)
-
-        binding.btnGrantOverlay.setOnClickListener {
-            if (!Settings.canDrawOverlays(this)) {
-                val intent = Intent(
-                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:$packageName")
-                )
-                startActivity(intent)
-            }
-        }
-
-        binding.seekBubbleSizeMain.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                val sizeDp = (44 + progress).coerceIn(44, 112)
-                updateBubbleSizePreview(sizeDp)
-                if (fromUser && prefs.bubbleSizeDp != sizeDp) {
-                    prefs.bubbleSizeDp = sizeDp
-                    val now = System.currentTimeMillis()
-                    if (now - lastBubbleNotifyMs >= 80L) {
-                        lastBubbleNotifyMs = now
-                        notifyServiceBubbleSize()
-                    }
-                }
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {
-                val sizeDp = (44 + (seekBar?.progress ?: 24)).coerceIn(44, 112)
-                prefs.bubbleSizeDp = sizeDp
-                notifyServiceBubbleSize()
-            }
-        })
-
-        binding.cbMainUseRoot.setOnCheckedChangeListener { _, isChecked ->
-            if (prefs.useRoot != isChecked) {
-                prefs.useRoot = isChecked
-                loadSavedFields(refreshDiagnostic = true)
-            }
-        }
-
-        binding.cbMainAntiDetect.setOnCheckedChangeListener { _, isChecked ->
-            prefs.antiDetectMenu = isChecked
-            if (FloatingOverlayService.isRunning) {
-                val intent = Intent(this, FloatingOverlayService::class.java).apply {
-                    action = FloatingOverlayService.ACTION_UPDATE_STEALTH
-                }
-                try {
-                    startService(intent)
-                } catch (_: Exception) {
-                }
-            }
-        }
-
-        binding.btnToggleOverlay.setOnClickListener { handleToggleOverlay() }
 
         loadSavedFields(refreshDiagnostic = true)
         refreshPermissionUi()
         refreshOverlayButtonState()
+
+        setContent {
+            val state by uiState.collectAsStateWithLifecycle()
+            RamDaemonTheme {
+                MainScreen(
+                    state = state,
+                    onRequestOverlayPermission = { requestOverlayPermission() },
+                    onBubbleSizeChanging = { sizeDp ->
+                        val clamped = sizeDp.coerceIn(44, 112)
+                        uiState.update { it.copy(bubbleSizeDp = clamped) }
+                        if (prefs.bubbleSizeDp != clamped) {
+                            prefs.bubbleSizeDp = clamped
+                            val now = System.currentTimeMillis()
+                            if (now - lastBubbleNotifyMs >= 80L) {
+                                lastBubbleNotifyMs = now
+                                notifyServiceBubbleSize()
+                            }
+                        }
+                    },
+                    onBubbleSizeCommit = { sizeDp ->
+                        val clamped = sizeDp.coerceIn(44, 112)
+                        prefs.bubbleSizeDp = clamped
+                        uiState.update { it.copy(bubbleSizeDp = clamped) }
+                        notifyServiceBubbleSize()
+                    },
+                    onUseRootChanged = { checked ->
+                        if (prefs.useRoot != checked) {
+                            prefs.useRoot = checked
+                            loadSavedFields(refreshDiagnostic = true)
+                        }
+                    },
+                    onAntiDetectChanged = { checked ->
+                        prefs.antiDetectMenu = checked
+                        uiState.update { it.copy(antiDetectMenu = checked) }
+                        if (FloatingOverlayService.isRunning) {
+                            val intent = Intent(this, FloatingOverlayService::class.java).apply {
+                                action = FloatingOverlayService.ACTION_UPDATE_STEALTH
+                            }
+                            try {
+                                startService(intent)
+                            } catch (_: Exception) {
+                            }
+                        }
+                    },
+                    onToggleOverlay = { handleToggleOverlay() }
+                )
+            }
+        }
     }
 
     override fun onResume() {
@@ -94,44 +93,37 @@ class MainActivity : AppCompatActivity() {
         loadSavedFields(refreshDiagnostic = false)
     }
 
-    private fun loadSavedFields(refreshDiagnostic: Boolean = false) {
-        binding.cbMainUseRoot.isChecked = prefs.useRoot
-        binding.cbMainAntiDetect.isChecked = prefs.antiDetectMenu
+    private fun requestOverlayPermission() {
+        if (!Settings.canDrawOverlays(this)) {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
+            )
+            startActivity(intent)
+        }
+    }
 
+    private fun loadSavedFields(refreshDiagnostic: Boolean = false) {
         val sizeDp = prefs.bubbleSizeDp.coerceIn(44, 112)
-        binding.seekBubbleSizeMain.progress = sizeDp - 44
-        updateBubbleSizePreview(sizeDp)
+        uiState.update {
+            it.copy(
+                useRoot = prefs.useRoot,
+                antiDetectMenu = prefs.antiDetectMenu,
+                bubbleSizeDp = sizeDp
+            )
+        }
 
         val needDiag = refreshDiagnostic || diagLoadedForRoot != prefs.useRoot
         if (needDiag) {
             val targetUseRoot = prefs.useRoot
             diagLoadedForRoot = targetUseRoot
-            binding.tvMainEngineInfo.text = "Đang kiểm tra Module..."
+            uiState.update { it.copy(engineInfoText = "Đang kiểm tra Module...") }
             diagJob?.cancel()
             diagJob = lifecycleScope.launch {
                 val diag = RamDaemonClient.getEnvironmentDiagnostic(this@MainActivity, targetUseRoot)
-                binding.tvMainEngineInfo.text = formatConciseDiagnostic(diag)
+                uiState.update { it.copy(engineInfoText = formatConciseDiagnostic(diag)) }
             }
         }
-    }
-
-    private fun updateBubbleSizePreview(sizeDp: Int) {
-        val clamped = sizeDp.coerceIn(44, 112)
-        binding.tvBubbleSizeValue.text = "Kích thước hiện tại: $clamped dp"
-        val previewDp = (clamped - 44f) / (112f - 44f) * (76f - 40f) + 40f
-        val density = resources.displayMetrics.density
-        val boxPx = (previewDp * density).toInt()
-        val logoPx = (previewDp * 0.68f * density).toInt()
-
-        binding.previewBubbleBox.layoutParams = binding.previewBubbleBox.layoutParams.apply {
-            width = boxPx
-            height = boxPx
-        }
-        binding.previewBubbleLogo.layoutParams = binding.previewBubbleLogo.layoutParams.apply {
-            width = logoPx
-            height = logoPx
-        }
-        binding.previewBubbleBox.requestLayout()
     }
 
     private fun formatConciseDiagnostic(raw: String): String {
@@ -180,30 +172,33 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handleToggleOverlay() {
-        prefs.useRoot = binding.cbMainUseRoot.isChecked
-        prefs.antiDetectMenu = binding.cbMainAntiDetect.isChecked
+        val state = uiState.value
+        prefs.useRoot = state.useRoot
+        prefs.antiDetectMenu = state.antiDetectMenu
 
         if (!Settings.canDrawOverlays(this)) {
-            binding.tvPingResult.text = "Vui lòng cấp quyền 'Hiển thị trên ứng dụng khác' trước!"
-            val intent = Intent(
-                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                Uri.parse("package:$packageName")
-            )
-            startActivity(intent)
+            uiState.update {
+                it.copy(statusText = "Vui lòng cấp quyền 'Hiển thị trên ứng dụng khác' trước!")
+            }
+            requestOverlayPermission()
             return
         }
 
         if (FloatingOverlayService.isRunning) {
             stopService(Intent(this, FloatingOverlayService::class.java))
-            binding.tvPingResult.text = "Trạng thái: Đã tắt nút nổi"
+            uiState.update { it.copy(statusText = "Trạng thái: Đã tắt nút nổi") }
         } else {
             prefs.lastOverlayError = ""
             val intent = Intent(this, FloatingOverlayService::class.java)
             try {
                 startService(intent)
-                binding.tvPingResult.text = "Trạng thái: Đã bật nút nổi (chọn app & PID trong menu)"
+                uiState.update {
+                    it.copy(statusText = "Trạng thái: Đã bật nút nổi (chọn app & PID trong menu)")
+                }
             } catch (e: Exception) {
-                binding.tvPingResult.text = "Không bật được nút nổi: ${e.message ?: e.javaClass.simpleName}"
+                uiState.update {
+                    it.copy(statusText = "Không bật được nút nổi: ${e.message ?: e.javaClass.simpleName}")
+                }
             }
         }
         lifecycleScope.launch {
@@ -214,37 +209,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshPermissionUi() {
         val granted = Settings.canDrawOverlays(this)
-        binding.tvPermissionStatus.text = if (granted) {
-            "• Quyền nút nổi (Overlay): ĐÃ CẤP"
-        } else {
-            "• Quyền nút nổi (Overlay): CHƯA CẤP"
-        }
-        binding.tvPermissionStatus.setTextColor(
-            ContextCompat.getColor(
-                this,
-                if (granted) R.color.rd_accent_emerald else R.color.rd_accent_amber
-            )
-        )
-        binding.btnGrantOverlay.isEnabled = !granted
-        binding.btnGrantOverlay.alpha = if (granted) 0.55f else 1f
-        binding.btnGrantOverlay.text = if (granted) "Đã cấp quyền nổi" else "Cấp quyền nổi"
+        uiState.update { it.copy(overlayPermissionGranted = granted) }
     }
 
     private fun refreshOverlayButtonState() {
         val running = FloatingOverlayService.isRunning
-        binding.btnToggleOverlay.text = if (running) "Tắt Nút Nổi" else "Bật Nút Nổi"
-        binding.btnToggleOverlay.setBackgroundResource(
-            if (running) R.drawable.bg_btn_red_solid else R.drawable.bg_button_primary
-        )
-        binding.btnToggleOverlay.setTextColor(
-            ContextCompat.getColor(
-                this,
-                if (running) R.color.rd_text_primary else R.color.rd_bg_dark
-            )
-        )
         val err = prefs.lastOverlayError
-        if (err.isNotBlank() && !running) {
-            binding.tvPingResult.text = "Lỗi nút nổi: $err"
+        uiState.update { cur ->
+            cur.copy(
+                overlayRunning = running,
+                statusText = if (err.isNotBlank() && !running) "Lỗi nút nổi: $err" else cur.statusText
+            )
         }
     }
 }
